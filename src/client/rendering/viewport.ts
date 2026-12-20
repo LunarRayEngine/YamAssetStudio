@@ -1,6 +1,6 @@
 import type { Session } from '../editor/session'
 import { project, type Scene, type Face, type Point } from './projection'
-import { pick, pickGeometry } from './picking'
+import { pickPaint, pickGeometry } from './picking'
 import { visibleFaces } from './faces'
 import { overlay, raster } from './canvas'
 export function viewport(
@@ -61,12 +61,8 @@ export function viewport(
       return pickGeometry(scene, faces, p)
     },
     cell(p: Point) {
-      // A stroke only needs the plane. Leave the raster rebuild to the next frame.
-      if (dirty) {
-        const { width, height } = canvas.getBoundingClientRect()
-        return pick(project(s.asset, s.view, width, height), p)
-      }
-      return pick(scene, p)
+      refresh()
+      return pickPaint(scene,faces,p)
     },
     projection() {
       refresh()

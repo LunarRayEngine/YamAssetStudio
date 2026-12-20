@@ -2,6 +2,29 @@ import { size } from '../../shared/domain/model'
 import { worldCorners, FACE_DEFS } from '../../shared/domain/geometry'
 import { selectionAxis } from '../editor/session'
 import type { Scene, Face, Point } from './projection'
+function inside(poly: Point[], { x, y }: Point) {
+  let ok = false
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i],
+      b = poly[j]
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) ok = !ok
+  }
+  return ok
+}
+
+export function pickPaint(scene: Scene, faces: Face[], p: Point) {
+  const { active, ghost } = scene.view
+  // Follow raster order. Lower layers support the active placement plane.
+  for (let i = faces.length - 1; i >= 0; i--) {
+    const f = faces[i]
+    if (f.y < active || (ghost && f.y > active) || !inside(f.p, p)) continue
+    if (f.y > active) return null
+    return { x: f.x, z: f.z, face: f.f }
+  }
+  const cell = pick(scene, p)
+  return cell && !scene.asset.layers[active].rows[cell.z][cell.x] ? cell : null
+}
+
 export function pickGeometry(
   {
     asset,
@@ -13,15 +36,6 @@ export function pickGeometry(
   p: Point,
 ) {
   const { x, y } = p
-  function inside(poly: Point[]) {
-    let ok = false
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const a = poly[i],
-        b = poly[j]
-      if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) ok = !ok
-    }
-    return ok
-  }
   function dist(a: Point, b: Point) {
     return (a.x - b.x) ** 2 + (a.y - b.y) ** 2
   }
@@ -52,14 +66,14 @@ export function pickGeometry(
     if (
       (mode === 'vertex' && dist(p, pts[0]) < 100) ||
       (mode === 'edge' && segment(pts[0], pts[1]) < 64) ||
-      (mode === 'face' && inside(pts))
+      (mode === 'face' && inside(pts, p))
     )
       return geoSelection
   }
   for (let n = pickFaces.length - 1; n >= 0; n--) {
     const f = pickFaces[n]
     if (!preview && ghost && f.y > active) continue
-    if (!inside(f.p)) continue
+    if (!inside(f.p, p)) continue
     if (mode === 'groups')
       return { x: f.x, y: f.y, z: f.z, face: f.f, ids: FACE_DEFS[f.f].ids.slice() }
     if (f.y !== active) return null

@@ -16,15 +16,16 @@ export const brushes: Feature = (app) => {
       if (last) {
         s.view.showGrid = true
         s.execute(paint(null, last, value))
-        s.notify()
+        s.view.hover = vp.cell(p)
+        s.notify('overlay')
       }
       return (q) => {
         const cell = vp.cell(q)
-        if (cell?.x === last?.x && cell?.z === last?.z) return
         s.view.hover = cell
-        if (cell) {
+        if (cell && (cell.x !== last?.x || cell.z !== last?.z)) {
           s.view.showGrid = true
           s.execute(paint(last, cell, value))
+          s.view.hover = vp.cell(q)
         }
         last = cell
         s.notify('overlay')

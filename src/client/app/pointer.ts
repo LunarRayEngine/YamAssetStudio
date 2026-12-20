@@ -28,7 +28,6 @@ export function pointers(app: Registry) {
             ? 'orbit'
             : v.mode
     v.hover = v.geoHover = null
-    v.erasing = e.button === 2
     try {
       app.report('')
       if (v.preview && !app.tools.get(mode)?.navigation)
@@ -51,7 +50,6 @@ export function pointers(app: Registry) {
     id = undefined
     move = undefined
     app.dragging = false
-    s.view.erasing = false
     s.notify('overlay')
   }
   canvas.onlostpointercapture = canvas.onpointercancel = canvas.onpointerup = end

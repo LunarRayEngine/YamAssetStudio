@@ -13,7 +13,7 @@ import { Session } from '../src/client/editor/session'
 import { deform, paint, fill, register, rename } from '../src/client/editor/commands'
 import { project } from '../src/client/rendering/projection'
 import { visibleFaces } from '../src/client/rendering/faces'
-import { pick, pickGeometry } from '../src/client/rendering/picking'
+import { pickPaint, pick, pickGeometry } from '../src/client/rendering/picking'
 test('blank, added and reset layers start at one unit', () => {
   const a = blank()
   expect(layerHeight(a.layers[0], a.base)).toBe(1)
@@ -147,4 +147,21 @@ test('deletion checks upper layer alignment at its new physical Y', () => {
   a.layers.push({ id: 'top', name: 'Top', rows: [[3]], geometry: new Map([['0,0', corners]]) })
   expect(() => restructure(a, 0, 'delete')).toThrow('alignment')
   expect(a.layers).toHaveLength(4)
+})
+
+test('brush targets the visible top or side before the empty placement plane', () => {
+  const s = new Session()
+  s.execute(paint(null, { x: 6, z: 6 }, 3))
+  const scene = project(s.asset, s.view, 900, 600),
+    faces = visibleFaces(scene)
+  for (const face of faces) {
+    const center = {
+      x: face.p.reduce((n, p) => n + p.x, 0) / 4,
+      y: face.p.reduce((n, p) => n + p.y, 0) / 4,
+    }
+    expect(pickPaint(scene, faces, center)).toEqual({ x: 6, z: 6, face: face.f })
+  }
+  expect(faces.map((f) => f.f).sort()).toEqual([0, 3, 5])
+  expect(pickPaint(scene, faces, scene.P(10.5, 0, 10.5))).toEqual({ x: 10, z: 10 })
+  expect(pickPaint(scene, faces, scene.P(-1, 0, -1))).toBeNull()
 })

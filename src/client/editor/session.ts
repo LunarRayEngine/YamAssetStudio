@@ -29,10 +29,9 @@ export const initialView = () => ({
   snap: 0.125,
 })
 export interface View extends ReturnType<typeof initialView> {
-  hover?: Cell | null
+  hover?: (Cell & { face?: number }) | null
   geoHover?: Handle | null
   selection?: Handle | null
-  erasing?: boolean
 }
 export function selectionAxis(sel: Handle, axis: string) {
   return axis === 'normal'

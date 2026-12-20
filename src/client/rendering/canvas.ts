@@ -1,10 +1,10 @@
 import { ground, axesAtOrigin, pivotMark } from './world'
 import { address, members } from '../../shared/domain/rig'
 import { size } from '../../shared/domain/model'
-import { worldCorners } from '../../shared/domain/geometry'
+import { FACE_DEFS, worldCorners } from '../../shared/domain/geometry'
 import { selectionAxis, type Handle } from '../editor/session'
 import type { Point, Scene, Face } from './projection'
-import { color, shading } from './colors'
+import { shading } from './colors'
 type Context = CanvasRenderingContext2D
 function path(c: Context, p: Point[]) {
   c.beginPath()
@@ -73,12 +73,36 @@ export function raster(sc: Context, scene: Scene, faces: Face[], ratio: number) 
   if (view.world) axesAtOrigin(sc, scene)
   if (grouping && joint?.kind === 'geometry') pivotMark(sc, P(...joint.pivot))
 }
+function inset(ctx: Context, points: Point[], occupied: boolean) {
+  const cx = points.reduce((sum, p) => sum + p.x, 0) / points.length
+  const cy = points.reduce((sum, p) => sum + p.y, 0) / points.length
+  ctx.save()
+  path(ctx, points)
+  ctx.clip()
+  path(
+    ctx,
+    points.map((p) => ({ x: cx + (p.x - cx) * 0.84, y: cy + (p.y - cy) * 0.84 })),
+  )
+  // Difference against white inverts the actual shaded pixels, including custom colors.
+  if (occupied) ctx.globalCompositeOperation = 'difference'
+  ctx.fillStyle = ctx.strokeStyle = occupied ? '#fff' : '#ffe251'
+  ctx.globalAlpha = occupied ? 0.48 : 0.34
+  ctx.fill()
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.globalAlpha = occupied ? 0.8 : 0.97
+  ctx.lineWidth = 1.6
+  ctx.lineJoin = 'round'
+  ctx.shadowColor = occupied ? '#ffffff99' : '#ffcf36'
+  ctx.shadowBlur = 5
+  ctx.stroke()
+  ctx.restore()
+}
 export function overlay(
   ctx: Context,
   ac: Context,
   {
     asset,
-    view: { active, mode, preview, hover, selection: geoSelection, geoHover, axis, brush, erasing },
+    view: { active, mode, preview, hover, selection: geoSelection, geoHover, axis },
     P,
     axisScreen,
     activeY: Y,
@@ -98,20 +122,21 @@ export function overlay(
   if (!preview && hover && !isGeometry() && mode !== 'orbit' && mode !== 'pan') {
     const { x, z } = hover
     if (x >= 0 && x < gw && z >= 0 && z < gd) {
-      const p = [
-        P(x * sx, Y, z * sz),
-        P((x + 1) * sx, Y, z * sz),
-        P((x + 1) * sx, Y, (z + 1) * sz),
-        P(x * sx, Y, (z + 1) * sz),
-      ]
-      ctx.globalAlpha = 0.65
-      ctx.fillStyle = mode === 'erase' || erasing ? '#f07878' : color(brush)
-      path(ctx, p)
-      ctx.fill()
-      ctx.globalAlpha = 1
-      ctx.strokeStyle = '#fff'
-      ctx.lineWidth = 1.5
-      ctx.stroke()
+      const face = hover.face
+      const corners = face === undefined ? null : worldCorners(asset, active, x, z, Y)
+      const points =
+        face !== undefined && corners
+          ? FACE_DEFS[face].ids.map((i) => {
+              const [a, b, c] = corners[i]
+              return P(a, b, c)
+            })
+          : [
+              P(x * sx, Y, z * sz),
+              P((x + 1) * sx, Y, z * sz),
+              P((x + 1) * sx, Y, (z + 1) * sz),
+              P(x * sx, Y, (z + 1) * sz),
+            ]
+      inset(ctx, points, face !== undefined)
     }
   }
   if (!preview && isGeometry()) {
