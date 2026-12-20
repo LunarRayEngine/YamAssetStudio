@@ -24,7 +24,7 @@ export function raster(sc: Context, scene: Scene, faces: Face[], ratio: number) 
     P,
     w,
     d,
-    ys,
+    activeY: Y,
     W,
     H,
     view,
@@ -55,7 +55,6 @@ export function raster(sc: Context, scene: Scene, faces: Face[], ratio: number) 
   }
   sc.globalAlpha = 1
   const [gw, gd] = size(layers[active]),
-    Y = ys[active][1],
     sx = w / gw,
     sz = d / gd
   const joint = rig?.groups.get(group)
@@ -82,7 +81,7 @@ export function overlay(
     view: { active, mode, preview, hover, selection: geoSelection, geoHover, axis, brush, erasing },
     P,
     axisScreen,
-    ys,
+    activeY: Y,
     w,
     d,
     co,
@@ -94,7 +93,6 @@ export function overlay(
   const { layers } = asset,
     isGeometry = () => ['vertex', 'edge', 'face'].includes(mode)
   const [gw, gd] = size(layers[active]),
-    Y = ys[active][1],
     sx = w / gw,
     sz = d / gd
   if (!preview && hover && !isGeometry() && mode !== 'orbit' && mode !== 'pan') {

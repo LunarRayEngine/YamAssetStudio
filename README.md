@@ -23,7 +23,7 @@ On Windows, run `build/Windows x64/YamAssetStudio.exe`. Distribute it with `neut
 
 ## Edit a model
 
-- Pick a layer on the right. The active grid lies on its upper surface. Use **Top** for precise placement and **Fit** to reset the camera.
+- Pick a layer on the right. The placement grid marks the base of the active layer. Blocks grow upward from it. Use **Top** for precise placement and **Fit** to reset the camera.
 - Paint by dragging. Right-drag erases in block mode. Keys **1–8** select quick materials. Add a brush for additional specifications such as `stone+copper`.
 - Choose **Vertex**, **Edge** or **Face** in the lower-left panel. Drag a visible surface on the active layer or use Push and Pull. Choose the face axis or X, Y, Z. Snap Off allows continuous dragging. Buttons still step by ⅛.
 - Orbit with the middle button or Alt + left drag. Shift + middle drag pans. Scroll to zoom. E resumes editing, H pans and R orbits.

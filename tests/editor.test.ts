@@ -98,6 +98,17 @@ test('stroke, fluid replacement, brush rename restrictions and notifications', (
   expect(events).toEqual(['document', 'document'])
   expect(s.dirty).toBe(true)
 })
+test('painting uses the layer floor at unit and subdivided resolutions', () => {
+  const s = new Session()
+  expect(project(s.asset, s.view, 900, 600).activeY).toBe(0)
+  s.execute((asset) => restructure(asset, 0, 'add'))
+  expect(project(s.asset, s.view, 900, 600).activeY).toBe(1)
+  s.execute((asset) => restructure(asset, 1, 'subdivide'))
+  s.select(2)
+  const scene = project(s.asset, s.view, 900, 600)
+  expect(scene.activeY).toBe(1.5)
+  expect(pick(scene, scene.P(0.75, 1.5, 0.25))).toEqual({ x: 1, z: 0 })
+})
 test('projection and active plane picking survive resize and pan', () => {
   const s = new Session()
   s.asset.layers[0].rows = rows(4, 4)
@@ -107,7 +118,7 @@ test('projection and active plane picking survive resize and pan', () => {
   for (const width of [500, 1280]) {
     const scene = project(s.asset, s.view, width, 700),
       p = scene.P(2, 4, 2)
-    expect(pick(scene, p)).toEqual({ x: 0, z: 0 })
+    expect(pick(scene, scene.P(2, 0, 2))).toEqual({ x: 0, z: 0 })
     expect(pickGeometry(scene, visibleFaces(scene), p)?.ids).toEqual([2, 6, 7, 3])
   }
 })

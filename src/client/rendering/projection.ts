@@ -80,7 +80,7 @@ export function project(asset: Asset, view: Readonly<View>, W: number, H: number
     scale,
     P,
     axisScreen,
-    activeY: ys[active][1],
+    activeY: ys[active][0],
     panX,
     panY,
   }
