@@ -1,0 +1,22 @@
+gridsize: [16, 16]
+
+Layers:
+  foundation:
+    name: Foundation
+    gridsize: [4, 4]
+    content: |
+      03:03:03:03
+      03:00:00:03
+      03:00:00:03
+      03:03:03:03
+
+    # Engine-specific extension
+    CollisionEnabled: true
+    DestructionResistance: 0.8
+
+Events:
+  OnSpawn: |
+    self:SetLight({
+      radius = 12,
+      intensity = 0.8
+    })

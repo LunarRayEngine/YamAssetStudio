@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["bun", "vite/client"],
+    "noUnusedLocals": true
+  },
+  "include": ["dev.ts", "src", "tests", "vite.config.mts"]
+}

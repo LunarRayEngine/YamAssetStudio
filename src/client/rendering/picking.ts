@@ -1,0 +1,96 @@
+import { size } from '../../shared/domain/model'
+import { worldCorners, FACE_DEFS } from '../../shared/domain/geometry'
+import { selectionAxis } from '../editor/session'
+import type { Scene, Face, Point } from './projection'
+export function pickGeometry(
+  { asset, view: { selection: geoSelection, active, ghost, mode, axis }, P, axisScreen }: Scene,
+  pickFaces: Face[],
+  p: Point,
+) {
+  const { x, y } = p
+  function inside(poly: Point[]) {
+    let ok = false
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i],
+        b = poly[j]
+      if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) ok = !ok
+    }
+    return ok
+  }
+  function dist(a: Point, b: Point) {
+    return (a.x - b.x) ** 2 + (a.y - b.y) ** 2
+  }
+  function segment(a: Point, b: Point) {
+    const dx = b.x - a.x,
+      dy = b.y - a.y,
+      t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+    return dist(p, { x: a.x + t * dx, y: a.y + t * dy })
+  }
+  // Prefer an already selected handle, including one moved beyond the cell footprint.
+  if (geoSelection && geoSelection.y === active) {
+    const c = worldCorners(asset, active, geoSelection.x, geoSelection.z).map((v) =>
+        P(v[0], v[1], v[2]),
+      ),
+      pts = geoSelection.ids.map((i) => c[i])
+    const center = {
+        x: pts.reduce((n, p) => n + p.x, 0) / pts.length,
+        y: pts.reduce((n, p) => n + p.y, 0) / pts.length,
+      },
+      a = selectionAxis(geoSelection, axis),
+      v = axisScreen(geoSelection, a.axis, a.sign),
+      len = Math.hypot(v.x, v.y),
+      end = {
+        x: center.x + (len > 0.01 ? v.x / len : 0) * 44,
+        y: center.y + (len > 0.01 ? v.y / len : -1) * 44,
+      }
+    if (segment(center, end) < 64) return geoSelection
+    if (
+      (mode === 'vertex' && dist(p, pts[0]) < 100) ||
+      (mode === 'edge' && segment(pts[0], pts[1]) < 64) ||
+      (mode === 'face' && inside(pts))
+    )
+      return geoSelection
+  }
+  for (let n = pickFaces.length - 1; n >= 0; n--) {
+    const f = pickFaces[n]
+    if (ghost && f.y > active) continue
+    if (!inside(f.p)) continue
+    if (f.y !== active) return null
+    const ids = FACE_DEFS[f.f].ids,
+      c = worldCorners(asset, f.y, f.x, f.z).map((v) => P(v[0], v[1], v[2]))
+    let chosen = ids
+    if (mode === 'vertex') chosen = [ids.reduce((a, b) => (dist(p, c[a]) <= dist(p, c[b]) ? a : b))]
+    if (mode === 'edge') {
+      let best = Infinity
+      for (let k = 0; k < 4; k++) {
+        const a = ids[k],
+          b = ids[(k + 1) % 4],
+          d = segment(c[a], c[b])
+        if (d < best) {
+          best = d
+          chosen = [a, b]
+        }
+      }
+    }
+    return { x: f.x, z: f.z, y: f.y, face: f.f, ids: chosen.slice() }
+  }
+  return null
+}
+
+export function pick(v: Scene, p: Point) {
+  const {
+      panX,
+      panY,
+      asset: { layers },
+      view: { active },
+    } = v,
+    u = (p.x - v.W / 2 - panX) / v.scale,
+    q = (p.y - v.H / 2 - panY) / v.scale,
+    dep = (q + (v.activeY - v.h / 2) * v.cp) / v.sp,
+    x = v.co * u + v.si * dep + v.w / 2,
+    z = -v.si * u + v.co * dep + v.d / 2,
+    [gw, gd] = size(layers[active]),
+    ix = Math.floor((x / v.w) * gw),
+    iz = Math.floor((z / v.d) * gd)
+  return ix >= 0 && ix < gw && iz >= 0 && iz < gd ? { x: ix, z: iz } : null
+}

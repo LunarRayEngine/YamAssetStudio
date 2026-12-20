@@ -111,3 +111,10 @@ dist
 
 # TernJS port file
 .tern-port
+
+.local/
+/app/
+.neu/
+build/
+buntralino-temp-*/
+/bin/

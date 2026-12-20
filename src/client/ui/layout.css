@@ -1,0 +1,158 @@
+main {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 274px;
+  grid-template-rows: 42px 1fr auto 25px;
+}
+header,
+nav,
+main > .row {
+  grid-column: 1/-1;
+  padding: 4px 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  font-size: 14px;
+  letter-spacing: -0.25px;
+  margin-right: 14px;
+}
+.brand svg {
+  color: var(--accent);
+  width: 22px;
+  height: 22px;
+}
+.title {
+  margin: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+header button,
+nav button {
+  background: transparent;
+}
+nav {
+  grid-row: 3;
+  justify-content: center;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  gap: 2px;
+  padding: 7px;
+}
+nav button {
+  height: 29px;
+  padding: 0 9px;
+}
+nav .row {
+  gap: 2px;
+}
+nav .row + .row {
+  margin-left: 6px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+}
+aside {
+  grid-row: 2;
+  grid-column: 2;
+  overflow: auto;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+.panel {
+  border-bottom: 1px solid var(--line);
+}
+.layers {
+  height: 117px;
+  background: var(--bg);
+  padding: 3px;
+}
+.layers option {
+  padding: 4px 6px;
+  border-radius: 3px;
+}
+.layers option:checked {
+  background: linear-gradient(#233d3a, #233d3a);
+  color: var(--accent);
+}
+.scene {
+  grid-row: 2;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #20242d, var(--bg) 80%);
+}
+canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.axes {
+  width: 60px;
+  height: 60px;
+  right: 10px;
+  bottom: 10px;
+  pointer-events: none;
+}
+.floating {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  width: 238px;
+  box-shadow: 0 6px 24px #0005;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px;
+}
+.floating > .row {
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+  justify-content: space-between;
+}
+.floating > .row button {
+  flex: none;
+  background: transparent;
+  height: 18px;
+}
+.body {
+  margin-top: 6px;
+}
+.palette {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  padding: 3px 0;
+}
+.palette button {
+  background: var(--color);
+  color: white;
+  text-shadow: 0 1px 3px #111;
+  font-size: 11px;
+  font-weight: 600;
+}
+.palette button[aria-pressed='true'] {
+  outline: 1px solid white;
+  outline-offset: 2px;
+}
+main > .row {
+  grid-row: 4;
+  background: #15171d;
+}
+main > .row span:after {
+  content: attr(data-hover);
+  margin-left: 24px;
+  color: var(--accent);
+}
+output {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+@media (max-width: 1100px) {
+  nav button {
+    padding: 0 6px;
+  }
+}

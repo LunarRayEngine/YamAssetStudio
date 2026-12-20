@@ -1,0 +1,126 @@
+:root {
+  color-scheme: dark;
+  --bg: #121419;
+  --panel: #1a1d23;
+  --line: #30333a;
+  --ink: #e4e5eb;
+  --muted: #979dac;
+  --accent: #78e0c6;
+  --hover: #2b3039;
+  font:
+    12px 'Segoe UI',
+    system-ui;
+  color: var(--ink);
+  background: var(--bg);
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h2 {
+  margin: 0;
+}
+button,
+select,
+input,
+dialog {
+  font: inherit;
+  color: inherit;
+  background: #242830;
+  border: 0;
+  border-radius: 4px;
+  min-width: 0;
+  padding: 0 8px;
+  height: 26px;
+}
+button,
+select {
+  cursor: pointer;
+}
+button,
+strong,
+h2,
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+button {
+  justify-content: center;
+  white-space: nowrap;
+  color: #cacdd6;
+}
+svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.65;
+  flex: none;
+}
+button:hover {
+  background: #363b46;
+  color: white;
+}
+button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+button[aria-pressed='true'] {
+  color: var(--accent);
+  background: #213b39;
+}
+:focus-visible {
+  outline: 1px solid var(--accent);
+}
+.row,
+header,
+nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.row > * {
+  flex: 1;
+}
+.row button,
+.row strong {
+  flex: auto;
+}
+.panel,
+.floating,
+dialog {
+  background: var(--panel);
+  padding: 12px;
+}
+.panel,
+.body:not([hidden]) {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+}
+h2,
+.floating strong {
+  font-size: 10px;
+  letter-spacing: 1.15px;
+  text-transform: uppercase;
+  color: #aab1bf;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+small,
+main > .row {
+  color: var(--muted);
+  font-size: 11px;
+}
+dialog::backdrop {
+  background: #0008;
+}
+dialog {
+  height: auto;
+  max-width: 350px;
+  padding: 18px;
+  border: 1px solid var(--line);
+}
+dialog button:last-child {
+  background: var(--accent);
+  color: var(--bg);
+}

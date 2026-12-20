@@ -1,0 +1,164 @@
+import { size } from '../../shared/domain/model'
+import { worldCorners } from '../../shared/domain/geometry'
+import { selectionAxis, type Handle } from '../editor/session'
+import type { Point, Scene, Face } from './projection'
+import { color, shading } from './colors'
+type Context = CanvasRenderingContext2D
+function path(c: Context, p: Point[]) {
+  c.beginPath()
+  p.forEach((v, i) => (i ? c.lineTo(v.x, v.y) : c.moveTo(v.x, v.y)))
+  c.closePath()
+}
+function line(c: Context, a: Point, b: Point) {
+  c.beginPath()
+  c.moveTo(a.x, a.y)
+  c.lineTo(b.x, b.y)
+  c.stroke()
+}
+
+export function raster(
+  sc: Context,
+  { asset: { layers }, P, w, d, ys, W, H, view: { active, ghost, showGrid } }: Scene,
+  faces: Face[],
+  ratio: number,
+) {
+  sc.setTransform(ratio, 0, 0, ratio, 0, 0)
+  sc.clearRect(0, 0, W, H)
+  sc.strokeStyle = '#667483'
+  sc.globalAlpha = 0.22
+  sc.lineWidth = 0.65
+  for (let x = 0; x <= w; x++) line(sc, P(x, 0, 0), P(x, 0, d))
+  for (let z = 0; z <= d; z++) line(sc, P(0, 0, z), P(w, 0, z))
+  sc.globalAlpha = 1
+  const cached = new Map<string, string>()
+  for (const f of faces) {
+    const key = f.mat + ':' + f.light
+    if (!cached.has(key)) cached.set(key, shading(f.mat, f.light))
+    sc.globalAlpha = ghost && f.y > active ? 0.14 : 1
+    sc.fillStyle = cached.get(key)!
+    sc.strokeStyle = '#11161c88'
+    sc.lineWidth = 0.45
+    path(sc, f.p)
+    sc.fill()
+    if (!f.triangle) sc.stroke()
+  }
+  sc.globalAlpha = 1
+  const [gw, gd] = size(layers[active]),
+    Y = ys[active][1],
+    sx = w / gw,
+    sz = d / gd
+  if (showGrid) {
+    sc.strokeStyle = '#72c5b7'
+    sc.globalAlpha = 0.55
+    sc.lineWidth = 0.7
+    for (let x = 0; x <= gw; x++) line(sc, P(x * sx, Y, 0), P(x * sx, Y, d))
+    for (let z = 0; z <= gd; z++) line(sc, P(0, Y, z * sz), P(w, Y, z * sz))
+    sc.globalAlpha = 1
+    sc.lineWidth = 1.4
+    path(sc, [P(0, Y, 0), P(w, Y, 0), P(w, Y, d), P(0, Y, d)])
+    sc.stroke()
+  }
+}
+export function overlay(
+  ctx: Context,
+  ac: Context,
+  {
+    asset,
+    view: { active, mode, hover, selection: geoSelection, geoHover, axis, brush, erasing },
+    P,
+    axisScreen,
+    ys,
+    w,
+    d,
+    co,
+    si,
+    sp,
+    cp,
+  }: Scene,
+) {
+  const { layers } = asset,
+    isGeometry = () => ['vertex', 'edge', 'face'].includes(mode)
+  const [gw, gd] = size(layers[active]),
+    Y = ys[active][1],
+    sx = w / gw,
+    sz = d / gd
+  if (hover && !isGeometry() && mode !== 'orbit' && mode !== 'pan') {
+    const { x, z } = hover
+    if (x >= 0 && x < gw && z >= 0 && z < gd) {
+      const p = [
+        P(x * sx, Y, z * sz),
+        P((x + 1) * sx, Y, z * sz),
+        P((x + 1) * sx, Y, (z + 1) * sz),
+        P(x * sx, Y, (z + 1) * sz),
+      ]
+      ctx.globalAlpha = 0.65
+      ctx.fillStyle = mode === 'erase' || erasing ? '#f07878' : color(brush)
+      path(ctx, p)
+      ctx.fill()
+      ctx.globalAlpha = 1
+      ctx.strokeStyle = '#fff'
+      ctx.lineWidth = 1.5
+      ctx.stroke()
+    }
+  }
+  if (isGeometry()) {
+    const drawMark = (sel: Handle | null | undefined, selected: boolean) => {
+      if (!sel || !layers[sel.y]?.rows[sel.z]?.[sel.x]) return
+      const corners = worldCorners(asset, sel.y, sel.x, sel.z).map((v) => P(v[0], v[1], v[2])),
+        pts = sel.ids.map((i) => corners[i])
+      ctx.strokeStyle = selected ? '#72f2d6' : '#e2f8f4'
+      ctx.fillStyle = selected ? '#72f2d6' : '#e2f8f4'
+      ctx.lineWidth = selected ? 2.8 : 1.5
+      if (pts.length === 4) {
+        path(ctx, pts)
+        ctx.globalAlpha = 0.22
+        ctx.fill()
+        ctx.globalAlpha = 1
+        ctx.stroke()
+      } else if (pts.length === 2) line(ctx, pts[0], pts[1])
+      for (const p of pts) {
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, selected ? 4 : 3, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      if (selected) {
+        const center = {
+            x: pts.reduce((n, p) => n + p.x, 0) / pts.length,
+            y: pts.reduce((n, p) => n + p.y, 0) / pts.length,
+          },
+          a = selectionAxis(sel, axis),
+          v = axisScreen(sel, a.axis, a.sign),
+          len = Math.hypot(v.x, v.y),
+          dx = len > 0.01 ? v.x / len : 0,
+          dy = len > 0.01 ? v.y / len : -1
+        ctx.strokeStyle = ['#ee7979', '#89dd9e', '#82aef8'][a.axis]
+        ctx.lineWidth = 2.5
+        line(ctx, center, { x: center.x + dx * 38, y: center.y + dy * 38 })
+        ctx.fillStyle = ctx.strokeStyle
+        ctx.beginPath()
+        ctx.moveTo(center.x + dx * 44, center.y + dy * 44)
+        ctx.lineTo(center.x + dx * 34 - dy * 5, center.y + dy * 34 + dx * 5)
+        ctx.lineTo(center.x + dx * 34 + dy * 5, center.y + dy * 34 - dx * 5)
+        ctx.fill()
+      }
+    }
+    drawMark(geoHover, false)
+    drawMark(geoSelection, true)
+  }
+  ac.clearRect(0, 0, 60, 60)
+  ac.font = '10px sans-serif'
+  ac.textAlign = 'center'
+  ac.lineWidth = 2
+  for (const [n, x, y, c] of [
+    ['X', co, si * sp, '#e47575'],
+    ['Z', -si, co * sp, '#78a9e9'],
+    ['Y', 0, -cp, '#72c38a'],
+  ] as const) {
+    ac.strokeStyle = ac.fillStyle = c
+    ac.beginPath()
+    ac.moveTo(30, 30)
+    ac.lineTo(30 + x * 20, 30 + y * 20)
+    ac.stroke()
+    ac.fillText(n, 30 + x * 25, 33 + y * 25)
+  }
+}

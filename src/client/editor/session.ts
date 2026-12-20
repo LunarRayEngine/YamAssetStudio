@@ -1,0 +1,95 @@
+import { type Asset, type Cell, blank } from '../../shared/domain/model'
+import { FACE_DEFS } from '../../shared/domain/geometry'
+export interface Handle extends Cell {
+  y: number
+  face: number
+  ids: number[]
+}
+export const camera = () => ({ yaw: -0.65, pitch: 0.53, zoom: 1, panX: 0, panY: 0 })
+export const initialView = () => ({
+  camera: camera(),
+  active: 0,
+  ghost: true,
+  isolated: false,
+  showGrid: true,
+  mode: 'paint',
+  lastEdit: 'paint',
+  brush: 3,
+  axis: 'normal',
+  snap: 0.125,
+})
+export interface View extends ReturnType<typeof initialView> {
+  hover?: Cell | null
+  geoHover?: Handle | null
+  selection?: Handle | null
+  erasing?: boolean
+}
+export function selectionAxis(sel: Handle, axis: string) {
+  return axis === 'normal'
+    ? { axis: FACE_DEFS[sel.face].axis, sign: FACE_DEFS[sel.face].sign }
+    : { axis: Number(axis), sign: 1 }
+}
+
+export type Change = 'scene' | 'overlay' | 'document' | 'saved'
+export interface Edit {
+  asset: Asset
+  index?: number
+  brush?: number
+}
+export type Command = (asset: Asset, view: Readonly<View>) => Edit | undefined
+export class Session {
+  private current = blank()
+  get asset() {
+    return this.current
+  }
+  path = ''
+  name = 'Untitled'
+  dirty = false
+  revision = 0
+  view: View = initialView()
+  private listeners = new Set<(change: Change) => void>()
+  subscribe(fn: (change: Change) => void, signal: AbortSignal) {
+    this.listeners.add(fn)
+    signal.addEventListener('abort', () => this.listeners.delete(fn))
+  }
+  notify(change: Change = 'scene') {
+    for (const fn of this.listeners) fn(change)
+  }
+  replace(asset: Asset, name: string, path = '', dirty = false) {
+    this.current = asset
+    this.name = name
+    this.path = path
+    this.dirty = dirty
+    this.revision++
+    this.view = { ...initialView(), active: asset.layers.length - 1, showGrid: !path && !dirty }
+    this.notify('document')
+  }
+  select(index: number) {
+    if (!this.asset.layers[index]) return
+    Object.assign(this.view, {
+      active: index,
+      hover: null,
+      selection: null,
+      geoHover: null,
+      showGrid: true,
+    })
+    this.notify()
+  }
+  execute(command: Command) {
+    const edit = command(this.asset, this.view)
+    if (!edit) return
+    this.current = edit.asset
+    this.dirty = true
+    this.revision++
+    if (edit.index !== undefined)
+      Object.assign(this.view, {
+        active: edit.index,
+        hover: null,
+        selection: null,
+        geoHover: null,
+        showGrid: true,
+      })
+    if (edit.brush) this.view.brush = edit.brush
+    this.notify('document')
+  }
+}
