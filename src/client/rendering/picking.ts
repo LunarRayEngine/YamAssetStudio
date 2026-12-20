@@ -3,7 +3,12 @@ import { worldCorners, FACE_DEFS } from '../../shared/domain/geometry'
 import { selectionAxis } from '../editor/session'
 import type { Scene, Face, Point } from './projection'
 export function pickGeometry(
-  { asset, view: { selection: geoSelection, active, ghost, mode, axis }, P, axisScreen }: Scene,
+  {
+    asset,
+    view: { selection: geoSelection, active, ghost, mode, axis, preview },
+    P,
+    axisScreen,
+  }: Scene,
   pickFaces: Face[],
   p: Point,
 ) {
@@ -53,8 +58,10 @@ export function pickGeometry(
   }
   for (let n = pickFaces.length - 1; n >= 0; n--) {
     const f = pickFaces[n]
-    if (ghost && f.y > active) continue
+    if (!preview && ghost && f.y > active) continue
     if (!inside(f.p)) continue
+    if (mode === 'groups')
+      return { x: f.x, y: f.y, z: f.z, face: f.f, ids: FACE_DEFS[f.f].ids.slice() }
     if (f.y !== active) return null
     const ids = FACE_DEFS[f.f].ids,
       c = worldCorners(asset, f.y, f.x, f.z).map((v) => P(v[0], v[1], v[2]))
@@ -79,16 +86,14 @@ export function pickGeometry(
 
 export function pick(v: Scene, p: Point) {
   const {
-      panX,
-      panY,
       asset: { layers },
       view: { active },
     } = v,
-    u = (p.x - v.W / 2 - panX) / v.scale,
-    q = (p.y - v.H / 2 - panY) / v.scale,
-    dep = (q + (v.activeY - v.h / 2) * v.cp) / v.sp,
-    x = v.co * u + v.si * dep + v.w / 2,
-    z = -v.si * u + v.co * dep + v.d / 2,
+    corner = v.P(0, v.activeY, 0),
+    u = (p.x - corner.x) / v.scale,
+    dep = (p.y - corner.y) / (v.scale * v.sp),
+    x = v.co * u + v.si * dep,
+    z = -v.si * u + v.co * dep,
     [gw, gd] = size(layers[active]),
     ix = Math.floor((x / v.w) * gw),
     iz = Math.floor((z / v.d) * gd)

@@ -1,8 +1,46 @@
+[hidden] {
+  display: none !important;
+}
+.vector {
+  display: grid;
+  grid-template-columns: repeat(3, auto minmax(0, 1fr));
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+}
+.vector input {
+  width: 100%;
+  padding: 0 4px;
+}
+.group-list,
+.members {
+  max-height: 155px;
+  overflow: auto;
+  display: grid;
+  gap: 3px;
+}
+.group-list .row button:first-child {
+  justify-content: start;
+  overflow: hidden;
+  flex: 1;
+}
+.group-list .row button:not(:first-child) {
+  flex: none;
+  font-size: 11px;
+}
+dialog .row select {
+  min-width: 115px;
+}
+.members label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
 main {
   height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 274px;
-  grid-template-rows: 42px 1fr auto 25px;
+  grid-template-rows: 42px minmax(0, 1fr) auto auto 25px;
 }
 header,
 nav,
@@ -34,7 +72,7 @@ nav button {
   background: transparent;
 }
 nav {
-  grid-row: 3;
+  grid-row: 4;
   justify-content: center;
   flex-wrap: wrap;
   border-top: 1px solid var(--line);
@@ -54,7 +92,7 @@ nav .row + .row {
   border-left: 1px solid var(--line);
 }
 aside {
-  grid-row: 2;
+  grid-row: 2 / 4;
   grid-column: 2;
   overflow: auto;
   border-left: 1px solid var(--line);
@@ -138,7 +176,7 @@ canvas {
   outline-offset: 2px;
 }
 main > .row {
-  grid-row: 4;
+  grid-row: 5;
   background: #15171d;
 }
 main > .row span:after {
@@ -151,8 +189,145 @@ output {
   overflow-wrap: anywhere;
   text-align: right;
 }
+.timeline {
+  grid-column: 1;
+  grid-row: 3;
+  background: var(--panel);
+  padding: 9px 12px;
+  max-height: 40vh;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+.timeline-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.timeline-head h2 {
+  margin: 0 6px 0 0;
+}
+.timeline-head input {
+  width: 65px;
+}
+.timeline-head select {
+  max-width: 145px;
+}
+.timeline-head button:last-child {
+  margin-left: auto;
+}
+.timeline-grid {
+  display: grid;
+  grid-template-columns: minmax(215px, 1fr) minmax(195px, 240px) minmax(185px, 225px);
+  gap: 12px;
+  margin-top: 10px;
+}
+.track-controls select {
+  padding: 0 3px;
+}
+.track-controls .row:first-child select:last-child {
+  flex: none;
+  width: 95px;
+}
+.lanes {
+  position: relative;
+  overflow: auto;
+  max-height: 142px;
+  padding-right: 9px;
+}
+.lane:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel);
+}
+.lane {
+  display: grid;
+  grid-template-columns: minmax(90px, 32%) 1fr;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+}
+.lane > button {
+  text-align: left;
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.lane input {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+  padding: 0;
+}
+.rail {
+  cursor: pointer;
+  height: 25px;
+  position: relative;
+  margin: 0 8px;
+  background:
+    repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 10%), var(--bg);
+}
+.rail:after {
+  content: '';
+  position: absolute;
+  left: var(--time);
+  height: 28px;
+  width: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.key {
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 0;
+  background: transparent;
+  color: #ffc579;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.track-controls,
+.key-inspector {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+.track-controls,
+.key-inspector {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 1100px) {
+  .timeline-grid {
+    grid-template-columns: minmax(205px, 1fr) 188px 192px;
+    gap: 8px;
+  }
+  .timeline-head {
+    gap: 3px;
+  }
+  .timeline-head h2 {
+    display: none;
+  }
+  .timeline-head button {
+    padding: 0 5px;
+  }
+  .timeline-head input {
+    width: 49px;
+  }
+  .timeline-head select {
+    max-width: 92px;
+  }
+  nav button {
+    gap: 3px;
+  }
+  nav .row + .row {
+    margin-left: 2px;
+    padding-left: 3px;
+  }
+}
 @media (max-width: 1100px) {
   nav button {
-    padding: 0 6px;
+    padding: 0 4px;
   }
 }

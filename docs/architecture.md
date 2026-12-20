@@ -13,7 +13,7 @@ Keep Vite and native DOM components. The editor needs precise pointer capture, a
 
 ## Format
 
-The base gridsize gives X and Z extents (1–32). Layers are ordered bottom first with independent grids up to 64 × 64, maximum 128 layers. Height is min(baseX / columns, baseZ / rows). Each row advances Z and columns advance X. Brush 0 is null. Write decimal IDs padded to at least two digits separated by colons. Read legacy single characters including _ for empty and # for stone. Keep brush specifications intact, including + modifiers.
+New layers match the base grid so each cell starts at 1 unit. The base gridsize gives X and Z extents (1–32). Layers are ordered bottom first with independent grids up to 64 × 64, maximum 128 layers. Height is min(baseX / columns, baseZ / rows). Each row advances Z and columns advance X. Brush 0 is null. Write decimal IDs padded to at least two digits separated by colons. Read legacy single characters including _ for empty and # for stone. Keep brush specifications intact, including + modifiers.
 
 CornerGeometry maps layer IDs to quoted "x,z" keys and eight local triples indexed x + 2y + 4z. Omit identity shapes. Water and lava as the first material cannot deform. Validate folds and alignment on the engine lattice down to 1/8 unit at cumulative Y. Subdivision doubles each axis and splits into two layers. Coarsening merges horizontal blocks by dominant nonzero ID and drops active geometry after confirmation. It can increase total height.
 ## Saving existing files
@@ -28,10 +28,17 @@ const output = saveDocument(edit.asset, source)
 
 The `yaml` parser supplies source offsets under its failsafe schema. No script or custom tag is evaluated. The editable model carries integer rows, brushes, geometry and layer identity. The separate source document retains the original text and a canonical baseline. Comparing the baseline with the edited model distinguishes an omitted default from an intentional change. Saving walks only owned fields, splices original ranges between them and verifies the result by parsing it back before writing. The file service stages a sibling file and renames it on success.
 
+- The studio owns the optional `groups` and `animations` sections. It retains each unchanged section verbatim. Changing a section rewrites it, expanding aliases and dropping comments and unrecognized fields inside that section. Inline brush and layer maps and quoted layer grids are accepted.
 - The studio owns root gridsize, numeric brush entries, ordered layer IDs, name, layer gridsize, content and per-cell corners. Other root sections, layer properties, brush-map metadata and per-cell extension fields pass through. See [the engine fixture](../tests/engine.yaml).
 - A copied layer inherits its source ID for lookup and gets a fresh serialized ID, independent rows, geometry and copied nested fields. References inside opaque scripts are left verbatim. A new layer has no source ID, including when it reuses a deleted name. Subdivision retains the original layer's metadata on the lower half. The upper half starts fresh.
 - Deleting a layer removes its mapping and geometry. Removing deformation removes that cell's geometry entry, including its attached fields. Changing content rewrites the literal grid as a unit. Comments inside replaced values may change. A no-op save returns the original string.
-- Use UTF-8, a single block mapping and the reference two-space indentation for owned mappings. Avoid anchors or aliases on owned values. The editor does not resolve engine-specific references or repair links after deletion. Unsupported documents or a failed merge produce an error before replacing the file. Avoid concurrent external edits while a file is open.
+- Use UTF-8, a single block mapping and the reference two-space indentation for owned mappings. Avoid anchors or aliases on owned values. Group membership, parent links, collections and animation targets are validated together. References inside opaque extensions remain the caller's responsibility. Unsupported documents or a failed merge produce an error before replacing the file. Avoid concurrent external edits while a file is open.
+
+## Articulated models
+
+`shared/domain/rig.ts` stores geometry cells by layer ID and zero-based X,Z at the layer's resolution. A cell can have only one owner. Face connectivity uses positive footprint overlap between consecutive layers. Cameras, selection, visibility, playback time and sampled transforms stay outside the document. The session validates edits before publishing a snapshot. Subdivision expands each membership into eight cells, copy extends ownership to the duplicate and coarsening rejects mixed owners. Removing the last cell or disconnecting a part fails atomically.
+
+`shared/domain/tween.ts` samples translation and rotation from zero, applies destination easing and holds the final key. The model-space pivot is independent of layer resolution. Part poses apply rotation about the pivot, then translation, then the parent pose. The renderer caches undeformed-by-animation surfaces per asset and layer visibility, keeping shared faces between owners for playback. The preview starts each clip from rest.
 
 ## Source map and extension points
 

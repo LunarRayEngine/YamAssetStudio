@@ -1,4 +1,4 @@
-import { isMap } from 'yaml'
+import { isMap, isScalar, isNode } from 'yaml'
 import { tree, type Field } from './envelope'
 import { parseModel } from './read'
 import { serialize } from './write'
@@ -58,6 +58,12 @@ export function saveDocument(asset: Asset, source?: SourceDocument) {
           return ''
         return indent + fresh(n.start, n.stop)
       }
+      // Rig sections contain nested sequences and aliases. Keep unchanged sections verbatim.
+      if (!path.length && ['groups', 'animations'].includes(n.key)) {
+        if (b && before.text.slice(b.value, b.end) === canonical.slice(n.value, n.end))
+          return raw.slice(o.start, o.stop)
+        return fresh(n.start, n.stop)
+      }
       const mapping = isMap(o.node) && !o.node.flow
       const childrenStart = mapping ? raw.lastIndexOf('\n', o.value - 1) + 1 : o.value
       const prefix = raw.slice(o.start - indent.length, childrenStart)
@@ -78,7 +84,20 @@ export function saveDocument(asset: Asset, source?: SourceDocument) {
       if (b && before.text.slice(b.value, b.end) === canonical.slice(n.value, n.end))
         return head + raw.slice(o.value, o.stop)
       let value = fresh(n.value, n.end)
-      if (value.startsWith('|'))
+      if (isMap(o.node) && o.node.flow) {
+        if (!n.children.length) throw Error('Expected mapping')
+        // Inline layer and brush maps expand to block style on edit. Retain
+        // engine fields that aren't part of the editable model.
+        let block = indent + fresh(n.start, n.stop)
+        for (const { key, value: extra } of o.node.items) {
+          if (!isScalar(key) || !key.range || !isNode(extra) || !extra.range)
+            throw Error('Unsupported inline field')
+          if (find(o.children, String(key.value))) continue
+          block += indent + '  ' + raw.slice(key.range[0], extra.range[1]) + eol
+        }
+        return block
+      }
+      if (value.startsWith('|') && raw[o.value] === '|')
         value = value.replace(/^\|/, raw.slice(o.value, o.end).split(/\r?\n/)[0])
       return head + value + raw.slice(o.end, o.stop)
     }

@@ -76,10 +76,18 @@ export class Registry {
       if (id !== v.lastEdit) v.selection = null
       v.lastEdit = id
     }
+    if (!this.tools.get(id)?.navigation) {
+      v.playing = v.preview = false
+      if (id !== 'groups') {
+        v.hidden.clear()
+        v.selected.clear()
+        v.solo = ''
+      }
+    }
     v.mode = id
     v.hover = v.geoHover = null
     this.ui.canvas.style.cursor = this.tools.get(id)?.navigation ? 'grab' : 'crosshair'
-    this.s.notify('overlay')
+    this.s.notify('scene')
   }
   tool(id: string, label: string, tool: Tool, key?: string) {
     if (this.tools.has(id)) throw Error('Duplicate tool ' + id)

@@ -59,6 +59,17 @@ export const navigation: Feature = (app) => {
         s.view.camera = camera()
         update()
       }),
+      app.action(
+        'Origin',
+        () => {
+          const c = s.view.camera
+          c.origin = true
+          c.panX = c.panY = 0
+          s.view.world = true
+          update()
+        },
+        'o',
+      ),
       app.action('Top', () => {
         s.view.camera = { ...camera(), pitch: Math.PI / 2, yaw: 0 }
         s.view.showGrid = true
@@ -72,6 +83,7 @@ export const navigation: Feature = (app) => {
     ['ghost', 'Ghost above'],
     ['isolated', 'Isolate'],
     ['showGrid', 'Grid'],
+    ['world', 'World'],
   ] as const) {
     const b = app.action(label, () => {
       s.view[k] = !s.view[k]

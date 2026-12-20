@@ -13,6 +13,7 @@ export interface Layer {
   geometry?: Map<string, Corners>
 }
 export interface Asset {
+  rig?: import('./rig').Rig
   base: Grid
   brushes: Palette
   layers: Layer[]
@@ -22,10 +23,11 @@ export function defaultBrushes(): Palette {
   return new Map(names.map((n, i) => [i + 1, n]))
 }
 export function blank(): Asset {
+  const base: Grid = [16, 16]
   return {
-    base: [16, 16],
+    base,
     brushes: defaultBrushes(),
-    layers: [{ id: 'layer_0', name: 'Layer 0', rows: rows(4, 4) }],
+    layers: [{ id: 'layer_0', name: 'Layer 0', rows: rows(...defaultLayerGrid(base)) }],
   }
 }
 export const names = [
@@ -92,7 +94,5 @@ export function findCoarsestAlignedStep(
   return 0
 }
 export function defaultLayerGrid(baseSize: Grid): Grid {
-  return baseSize[0] % 4 === 0 && baseSize[1] % 4 === 0
-    ? [baseSize[0] / 4, baseSize[1] / 4]
-    : [...baseSize]
+  return [...baseSize]
 }

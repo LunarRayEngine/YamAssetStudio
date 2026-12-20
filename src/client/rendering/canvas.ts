@@ -1,3 +1,5 @@
+import { ground, axesAtOrigin, pivotMark } from './world'
+import { address, members } from '../../shared/domain/rig'
 import { size } from '../../shared/domain/model'
 import { worldCorners } from '../../shared/domain/geometry'
 import { selectionAxis, type Handle } from '../editor/session'
@@ -16,26 +18,35 @@ function line(c: Context, a: Point, b: Point) {
   c.stroke()
 }
 
-export function raster(
-  sc: Context,
-  { asset: { layers }, P, w, d, ys, W, H, view: { active, ghost, showGrid } }: Scene,
-  faces: Face[],
-  ratio: number,
-) {
+export function raster(sc: Context, scene: Scene, faces: Face[], ratio: number) {
+  const {
+    asset: { layers, rig },
+    P,
+    w,
+    d,
+    ys,
+    W,
+    H,
+    view,
+  } = scene
+  const { active, ghost, showGrid, group, selected, preview } = view
+  const grouping = view.lastEdit === 'groups' && !preview
+  const highlighted = new Set<string>()
+  if (grouping && rig)
+    for (const id of members(rig, group)) {
+      const g = rig.groups.get(id)
+      if (g?.kind === 'geometry') for (const k of g.cells) highlighted.add(k)
+    }
   sc.setTransform(ratio, 0, 0, ratio, 0, 0)
   sc.clearRect(0, 0, W, H)
-  sc.strokeStyle = '#667483'
-  sc.globalAlpha = 0.22
-  sc.lineWidth = 0.65
-  for (let x = 0; x <= w; x++) line(sc, P(x, 0, 0), P(x, 0, d))
-  for (let z = 0; z <= d; z++) line(sc, P(0, 0, z), P(w, 0, z))
-  sc.globalAlpha = 1
+  if (view.world) ground(sc, scene)
   const cached = new Map<string, string>()
   for (const f of faces) {
     const key = f.mat + ':' + f.light
     if (!cached.has(key)) cached.set(key, shading(f.mat, f.light))
-    sc.globalAlpha = ghost && f.y > active ? 0.14 : 1
-    sc.fillStyle = cached.get(key)!
+    sc.globalAlpha = !preview && ghost && f.y > active ? 0.14 : 1
+    const k = grouping ? address(layers[f.y].id, f.x, f.z) : ''
+    sc.fillStyle = selected.has(k) ? '#f5b85a' : highlighted.has(k) ? '#44b79f' : cached.get(key)!
     sc.strokeStyle = '#11161c88'
     sc.lineWidth = 0.45
     path(sc, f.p)
@@ -47,7 +58,9 @@ export function raster(
     Y = ys[active][1],
     sx = w / gw,
     sz = d / gd
-  if (showGrid) {
+  const joint = rig?.groups.get(group)
+
+  if (showGrid && !preview) {
     sc.strokeStyle = '#72c5b7'
     sc.globalAlpha = 0.55
     sc.lineWidth = 0.7
@@ -58,13 +71,15 @@ export function raster(
     path(sc, [P(0, Y, 0), P(w, Y, 0), P(w, Y, d), P(0, Y, d)])
     sc.stroke()
   }
+  if (view.world) axesAtOrigin(sc, scene)
+  if (grouping && joint?.kind === 'geometry') pivotMark(sc, P(...joint.pivot))
 }
 export function overlay(
   ctx: Context,
   ac: Context,
   {
     asset,
-    view: { active, mode, hover, selection: geoSelection, geoHover, axis, brush, erasing },
+    view: { active, mode, preview, hover, selection: geoSelection, geoHover, axis, brush, erasing },
     P,
     axisScreen,
     ys,
@@ -82,7 +97,7 @@ export function overlay(
     Y = ys[active][1],
     sx = w / gw,
     sz = d / gd
-  if (hover && !isGeometry() && mode !== 'orbit' && mode !== 'pan') {
+  if (!preview && hover && !isGeometry() && mode !== 'orbit' && mode !== 'pan') {
     const { x, z } = hover
     if (x >= 0 && x < gw && z >= 0 && z < gd) {
       const p = [
@@ -101,7 +116,7 @@ export function overlay(
       ctx.stroke()
     }
   }
-  if (isGeometry()) {
+  if (!preview && isGeometry()) {
     const drawMark = (sel: Handle | null | undefined, selected: boolean) => {
       if (!sel || !layers[sel.y]?.rows[sel.z]?.[sel.x]) return
       const corners = worldCorners(asset, sel.y, sel.x, sel.z).map((v) => P(v[0], v[1], v[2])),

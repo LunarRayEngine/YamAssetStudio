@@ -1,17 +1,27 @@
 import { type Asset, type Cell, blank } from '../../shared/domain/model'
 import { FACE_DEFS } from '../../shared/domain/geometry'
+import { validateRig } from '../../shared/domain/rig'
 export interface Handle extends Cell {
   y: number
   face: number
   ids: number[]
 }
-export const camera = () => ({ yaw: -0.65, pitch: 0.53, zoom: 1, panX: 0, panY: 0 })
+export const camera = () => ({ origin: false, yaw: -0.65, pitch: 0.53, zoom: 1, panX: 0, panY: 0 })
 export const initialView = () => ({
   camera: camera(),
   active: 0,
   ghost: true,
   isolated: false,
   showGrid: true,
+  world: true,
+  group: '',
+  selected: new Set<string>(),
+  hidden: new Set<string>(),
+  solo: '',
+  clip: '',
+  time: 0,
+  preview: false,
+  playing: false,
   mode: 'paint',
   lastEdit: 'paint',
   brush: 3,
@@ -30,7 +40,7 @@ export function selectionAxis(sel: Handle, axis: string) {
     : { axis: Number(axis), sign: 1 }
 }
 
-export type Change = 'scene' | 'overlay' | 'document' | 'saved'
+export type Change = 'scene' | 'overlay' | 'document' | 'saved' | 'controls'
 export interface Edit {
   asset: Asset
   index?: number
@@ -78,6 +88,8 @@ export class Session {
   execute(command: Command) {
     const edit = command(this.asset, this.view)
     if (!edit) return
+    validateRig(edit.asset)
+    if (edit.index !== undefined) this.view.selected.clear()
     this.current = edit.asset
     this.dirty = true
     this.revision++

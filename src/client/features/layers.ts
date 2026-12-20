@@ -79,7 +79,10 @@ export const layers: Feature = (app) => {
       del.disabled = layers.length === 1
       const { spans, total } = layerYSpans(layers, base)
       info.textContent =
-        size(l).join(' × ') + ' grid · ' + cleanNum(spans[active][2]) + ' units high'
+        size(l).join(' × ') +
+        ' grid · ' +
+        cleanNum(spans[active][2]) +
+        (spans[active][2] === 1 ? ' unit high' : ' units high')
       app.ui.footer.textContent =
         [base[0], cleanNum(total), base[1]].join(' × ') +
         ' units · ' +

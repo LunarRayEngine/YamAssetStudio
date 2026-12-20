@@ -14,9 +14,11 @@ import {
   validateCellForLayer,
 } from '../../shared/domain/geometry'
 import { type Command, type Handle } from './session'
+import { reconcile } from '../../shared/domain/rig'
 export const paint =
   (a: Cell | null, b: Cell, val: number): Command =>
-  ({ layers, base, brushes }, { active }) => {
+  (asset, { active }) => {
+    let { layers, brushes } = asset
     if (val && !brushes.has(val)) throw Error('Unknown brush')
     layers = layers.slice()
     const layer = (layers[active] = structuredClone(layers[active]))
@@ -56,7 +58,14 @@ export const paint =
         z += sz
       }
     }
-    if (changed) return { asset: { layers, base, brushes } }
+    if (changed)
+      return {
+        asset: {
+          ...asset,
+          layers,
+          ...(!val && asset.rig ? { rig: reconcile(asset, layers, active, 'erase') } : {}),
+        },
+      }
   }
 export const fill =
   (value: number): Command =>
@@ -66,11 +75,20 @@ export const fill =
       l = (layers[active] = structuredClone(layers[active]))
     l.rows.forEach((r) => r.fill(value))
     if (!value || isFluidBrush(asset.brushes.get(value))) delete l.geometry
-    return { asset: { ...asset, layers }, index: active }
+    return {
+      asset: {
+        ...asset,
+        layers,
+        ...(!value && asset.rig ? { rig: reconcile(asset, layers, active, 'erase') } : {}),
+      },
+      index: active,
+    }
   }
 export const deform =
   (sel: Handle, original: Corners, axis: number, delta: number): Command =>
-  ({ layers, base, brushes }, { active }) => {
+  (asset, { active }) => {
+    let { layers, brushes } = asset
+    const { base } = asset
     if (sel.y !== active || !layers[active].rows[sel.z]?.[sel.x])
       throw Error('Select an occupied cell')
     layers = layers.slice()
@@ -84,7 +102,7 @@ export const deform =
     if (c.every((p, i) => p.every((v, j) => v === current[i][j]))) return
     if (!setCorners(layers[active], sel.x, sel.z, c, brushes))
       throw Error('Fluid cells cannot deform')
-    return { asset: { layers, base, brushes } }
+    return { asset: { ...asset, layers } }
   }
 export const register: Command = (asset) => {
   const brushes = new Map(asset.brushes)

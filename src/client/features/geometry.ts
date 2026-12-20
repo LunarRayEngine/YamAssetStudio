@@ -84,6 +84,7 @@ export const geometry: Feature = (app) => {
   app.watch(() => {
     const v = s.view,
       h = v.selection
+    body.parentElement!.hidden = v.lastEdit === 'groups' || v.preview
     axis.value = v.axis
     snap.value = String(v.snap)
     for (const b of actions) b.disabled = !h || app.tools.get(v.mode) !== tool

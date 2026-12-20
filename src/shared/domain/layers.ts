@@ -11,6 +11,7 @@ import {
   MIN_CELL_SIZE,
 } from './model'
 import { subdivideLayerCubic, validateLayerGeometry } from './geometry'
+import { reconcile, validateRig } from './rig'
 function nextLayerId(layers: Layer[]) {
   let i = 0
   const ids = new Set(layers.map((l) => l.id))
@@ -44,7 +45,8 @@ function merge(l: Layer): number[][] {
 }
 export type Operation = 'add' | 'copy' | 'delete' | 'reset' | 'subdivide' | 'coarsen'
 export function restructure(asset: Asset, index: number, op: Operation | Grid) {
-  const layers = asset.layers.slice(),
+  const original = index,
+    layers = asset.layers.slice(),
     base = typeof op === 'string' ? asset.base : op
   if (base.some((n) => !Number.isInteger(n) || n < 1 || n > 32))
     throw Error('Base dimensions must be 1–32')
@@ -94,5 +96,8 @@ export function restructure(asset: Asset, index: number, op: Operation | Grid) {
   }
   if (!layers.length || layers.length > 128) throw Error('Use 1–128 layers')
   if (!validateLayerGeometry(layers, base)) throw Error('Retained geometry would lose alignment')
-  return { asset: { ...asset, layers, base }, index }
+  const result = { ...asset, layers, base }
+  if (asset.rig && typeof op === 'string') result.rig = reconcile(asset, layers, original, op)
+  validateRig(result)
+  return { asset: result, index }
 }

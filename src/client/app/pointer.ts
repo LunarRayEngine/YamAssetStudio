@@ -31,6 +31,8 @@ export function pointers(app: Registry) {
     v.erasing = e.button === 2
     try {
       app.report('')
+      if (v.preview && !app.tools.get(mode)?.navigation)
+        throw Error('Return to rest pose to edit cells')
       move = app.tools.get(mode)?.start(point(e), e)
     } catch (error) {
       app.report(error)

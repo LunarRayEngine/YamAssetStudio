@@ -20,7 +20,7 @@ export function project(asset: Asset, view: Readonly<View>, W: number, H: number
   const { base, layers } = asset,
     {
       active,
-      camera: { yaw, pitch, zoom, panX, panY },
+      camera: { origin, yaw, pitch, zoom, panX, panY },
     } = view
   const { spans: ys, total: h } = layerYSpans(layers, base),
     [w, d] = base
@@ -28,15 +28,24 @@ export function project(asset: Asset, view: Readonly<View>, W: number, H: number
     si = Math.sin(yaw),
     cp = Math.cos(pitch),
     sp = Math.sin(pitch)
+  // Fit the entire asset and the 3-unit reference. Origin mode orbits the grid corner.
+  const fw = view.world ? Math.max(w, 3) : w,
+    fd = view.world ? Math.max(d, 3) : d,
+    fh = view.world ? Math.max(h, 3) : h
   const scale =
-    Math.min(
-      (W - 48) / (Math.abs(co) * w + Math.abs(si) * d),
-      (H - 100) / Math.max(0.1, cp * h + sp * (Math.abs(si) * w + Math.abs(co) * d)),
+    Math.max(
+      0.1,
+      Math.min(
+        (W - (view.world ? 134 : 48)) / (Math.abs(co) * fw + Math.abs(si) * fd),
+        (H - 100) / Math.max(0.1, cp * fh + sp * (Math.abs(si) * fw + Math.abs(co) * fd)),
+      ),
     ) * zoom
   function P(x: number, y: number, z: number) {
-    x -= w / 2
-    y -= h / 2
-    z -= d / 2
+    if (!origin) {
+      x -= fw / 2
+      y -= fh / 2
+      z -= fd / 2
+    }
     const u = co * x - si * z,
       v = si * x + co * z
     return {

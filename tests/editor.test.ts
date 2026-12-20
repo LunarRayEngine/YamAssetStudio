@@ -14,9 +14,20 @@ import { deform, paint, fill, register, rename } from '../src/client/editor/comm
 import { project } from '../src/client/rendering/projection'
 import { visibleFaces } from '../src/client/rendering/faces'
 import { pick, pickGeometry } from '../src/client/rendering/picking'
+test('blank, added and reset layers start at one unit', () => {
+  const a = blank()
+  expect(layerHeight(a.layers[0], a.base)).toBe(1)
+  a.base = [12, 8]
+  for (const op of ['add', 'reset'] as const) {
+    const { asset, index } = restructure(a, 0, op)
+    expect(asset.layers[index].rows).toEqual(rows(12, 8))
+    expect(layerHeight(asset.layers[index], asset.base)).toBe(1)
+  }
+})
 const handle = { x: 0, y: 0, z: 0, face: 3, ids: [2] }
 test('mixed resolution, cumulative heights and world coordinates', () => {
   const a = blank()
+  a.layers[0].rows = rows(4, 4)
   a.layers.push({ id: 'a', name: 'A', rows: rows(32, 16) })
   expect(layerYSpans(a.layers, a.base)).toEqual({
     spans: [
@@ -40,6 +51,7 @@ test('corner indexing, folds and alignment', () => {
 })
 test('split retains total height and rejects nonrepresentable deformations atomically', () => {
   const s = new Session()
+  s.asset.layers[0].rows = rows(4, 4)
   s.execute(fill(3))
   const split = restructure(s.asset, 0, 'subdivide').asset
   expect(split.layers.map((l) => layerHeight(l, split.base))).toEqual([2, 2])
@@ -88,6 +100,7 @@ test('stroke, fluid replacement, brush rename restrictions and notifications', (
 })
 test('projection and active plane picking survive resize and pan', () => {
   const s = new Session()
+  s.asset.layers[0].rows = rows(4, 4)
   s.execute(fill(3))
   s.view.mode = 'face'
   s.view.camera.panX = 31
@@ -101,6 +114,7 @@ test('projection and active plane picking survive resize and pan', () => {
 test('symmetric inset subdivides to valid child-local coordinates', () => {
   const a = blank(),
     l = a.layers[0]
+  l.rows = rows(4, 4)
   l.rows[0][0] = 3
   const corners = DEFAULT_CORNERS.map(([x, y, z]) => [x, y ? 0.875 : 0.125, z])
   l.geometry = new Map([['0,0', corners]])

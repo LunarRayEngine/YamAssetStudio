@@ -11,8 +11,9 @@ export interface Field {
 export interface Tree {
   text: string
   fields: Field[]
+  doc: ReturnType<typeof parseDocument>
 }
-const owned = ['gridsize', 'brushes', 'Layers', 'CornerGeometry']
+const owned = ['gridsize', 'brushes', 'Layers', 'CornerGeometry', 'groups', 'animations']
 function known(path: string[], key: string) {
   if (!path.length) return owned.includes(key)
   switch (path[0]) {
@@ -33,16 +34,17 @@ function known(path: string[], key: string) {
   }
 }
 export function tree(text: string): Tree {
-  const doc = parseDocument(text, { schema: 'failsafe', uniqueKeys: false })
+  const doc = parseDocument(text, { schema: 'failsafe', uniqueKeys: true })
   if (doc.errors.length) throw doc.errors[0]
   if (!isMap(doc.contents) || doc.contents.flow) throw Error('Expected a block mapping')
   function fields(node: Node, path: string[]): Field[] {
-    if (!isMap(node) || node.flow) return []
+    if (!isMap(node)) return []
     const result: Field[] = [],
       seen = new Set<string>()
     for (const { key, value } of node.items) {
       if (!isScalar(key) || !key.range) continue
       let name = String(key.value)
+      if (!path.length) name = owned.find((k) => k.toLowerCase() === name.toLowerCase()) ?? name
       if (!known(path, name)) continue
       if (!isNode(value) || !value.range) throw Error('Missing ' + name)
       if (path[0] === 'brushes') name = String(Number(name))
@@ -63,5 +65,5 @@ export function tree(text: string): Tree {
     }
     return result
   }
-  return { text, fields: fields(doc.contents, []) }
+  return { doc, text, fields: fields(doc.contents, []) }
 }

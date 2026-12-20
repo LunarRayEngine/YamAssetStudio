@@ -12,6 +12,8 @@ import { navigation } from './features/navigation'
 import { layers } from './features/layers'
 import { geometry } from './features/geometry'
 import { brushes } from './features/brushes'
+import { groups } from './features/groups'
+import { timeline } from './features/timeline'
 function mount(root: HTMLElement) {
   const scope = new AbortController(),
     s = new Session()
@@ -34,7 +36,16 @@ function mount(root: HTMLElement) {
     viewport(canvas, axes, s, scope.signal),
     scope.signal,
   )
-  for (const feature of [documents(desktop()), navigation, layers, brushes, geometry, pointers])
+  for (const feature of [
+    documents(desktop()),
+    navigation,
+    layers,
+    brushes,
+    geometry,
+    groups,
+    timeline,
+    pointers,
+  ])
     feature(app)
   decorate(root)
   window.addEventListener(

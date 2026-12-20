@@ -1,4 +1,6 @@
 import { isMap, isScalar, isSeq, type Node } from 'yaml'
+import { readRig } from './rig'
+import { validateRig } from '../domain/rig'
 import { tree, type Field } from './envelope'
 import {
   type Asset,
@@ -34,7 +36,7 @@ function grid(field: Field, limit = MAX): Grid {
 function palette(root: Field | undefined): Palette {
   const brushes = defaultBrushes()
   if (!root) return brushes
-  if (!isMap(root.node) || root.node.flow) throw Error('Expected brush mapping')
+  if (!isMap(root.node)) throw Error('Expected brush mapping')
   for (const { key, node } of root.children) {
     const id = Number(key),
       name = scalar(node)
@@ -55,8 +57,7 @@ function readLayer({ key: id, children }: Field, base: Grid, brushes: Palette): 
   const label = field(children, 'name'),
     dims = field(children, 'gridsize'),
     content = field(children, 'content')
-  if (!content || !isScalar(content.node) || content.node.type !== 'BLOCK_LITERAL')
-    throw Error('Expected literal layer content')
+  if (!content || !isScalar(content.node)) throw Error('Expected layer content')
   const name = label ? scalar(label.node) : id,
     declared = dims ? grid(dims) : undefined
   const raw = scalar(content.node)
@@ -93,7 +94,7 @@ function readLayer({ key: id, children }: Field, base: Grid, brushes: Palette): 
   return { sourceId: id, id, name, rows: data }
 }
 export function parseModel(input: string): Asset {
-  const { fields } = tree(input)
+  const { fields, doc } = tree(input)
   const dims = field(fields, 'gridsize'),
     base: Grid = dims ? grid(dims, 32) : [16, 16]
   const brushes = palette(field(fields, 'brushes')),
@@ -120,5 +121,10 @@ export function parseModel(input: string): Asset {
       if (!setCorners(layer, x, z, corners, brushes)) throw Error('Fluid cells cannot deform')
     }
   }
-  return { base, layers, brushes }
+  const asset: Asset = { base, layers, brushes }
+  if (field(fields, 'groups') || field(fields, 'animations')) {
+    asset.rig = readRig(doc.toJS({ mapAsMap: true, maxAliasCount: 1000 }))
+    validateRig(asset)
+  }
+  return asset
 }

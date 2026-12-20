@@ -7,19 +7,33 @@ import {
   worldCorners as world,
 } from '../../shared/domain/geometry'
 import type { Scene, Face } from './projection'
-export function visibleFaces({
-  asset,
-  view: { active, ghost, isolated },
-  P,
-  w,
-  d,
-  ys,
-  si,
-  co,
-  sp,
-  cp,
-}: Scene) {
-  const { layers } = asset
+import { ownership, address, members } from '../../shared/domain/rig'
+import { poses } from '../../shared/domain/tween'
+type Surface = {
+  y: number
+  i: number
+  j: number
+  f: number
+  mat: number
+  id: string
+  q: number[][]
+}
+// Session edits replace the asset. Reuse rest-space surfaces across playback frames.
+const surfaces = new WeakMap<Scene['asset'], { filter: string; items: Surface[] }>()
+export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene) {
+  const { layers, rig } = asset
+  const { active, isolated } = view
+  const ghost = view.ghost && !view.preview
+  const filter = [isolated, ghost, active].join(':')
+  const cached = surfaces.get(asset)
+  const reuse = cached?.filter === filter
+  const owners = ownership(reuse ? undefined : rig)
+  const owner = (y: number, x: number, z: number) => owners.get(address(layers[y].id, x, z)) ?? ''
+  const clip = view.preview && rig?.animations.get(view.clip)
+  const transforms = clip && rig ? poses(rig, clip, view.time) : undefined
+  const solo = rig && view.solo ? members(rig, view.solo) : undefined
+  const hidden = new Set<string>()
+  if (rig) for (const id of view.hidden) members(rig, id, hidden)
   const hasGeometry = (y: number, x: number, z: number) => layers[y].geometry?.has(cellKey(x, z))
   const worldCorners = (y: number, x: number, z: number) => world(asset, y, x, z, ys[y][0])
   const faces: Face[] = [],
@@ -64,19 +78,51 @@ export function visibleFaces({
       if (gw !== aw || gd !== ad) return false
     }
     if (!visible(ny) || !layers[ny].rows[nz]?.[nx]) return false
+    if (rig && owner(y, i, j) !== owner(ny, nx, nz)) return false
+    if (!hasGeometry(y, i, j) && !hasGeometry(ny, nx, nz)) return true
     const other = worldCorners(ny, nx, nz),
       opposite = FACE_DEFS[f ^ 1].ids.map((k) => other[k])
     return equalFace(coords, opposite)
   }
+  const items: Surface[] = []
   function shapedCell(y: number, i: number, j: number, mat: number) {
     const corners = worldCorners(y, i, j)
+    const id = rig ? owner(y, i, j) : ''
     for (let f = 0; f < FACE_DEFS.length; f++) {
-      const def = FACE_DEFS[f],
-        q = def.ids.map((k) => corners[k])
+      const q = FACE_DEFS[f].ids.map((k) => corners[k])
       if (sharedFace(y, i, j, f, q)) continue
-      for (const triangle of triangles(q, { si, co, sp, cp }))
-        face(triangle, y, def.light, mat, i, j, f, true)
+      const surface = { y, i, j, f, mat, id, q }
+      if (rig) items.push(surface)
+      draw(surface)
     }
+  }
+  function draw({ y, i, j, f, mat, id, q }: Surface) {
+    if (hidden.has(id) || (solo && !solo.has(id))) return
+    const transform = transforms?.get(id)
+    const def = FACE_DEFS[f]
+    const points = transform ? q.map(transform) : q
+    let light = def.light
+    if (transform) {
+      const a = points[1].map((v, k) => v - points[0][k]),
+        b = points[3].map((v, k) => v - points[0][k])
+      const n = [
+        Math.abs(a[1] * b[2] - a[2] * b[1]),
+        Math.abs(a[2] * b[0] - a[0] * b[2]),
+        Math.abs(a[0] * b[1] - a[1] * b[0]),
+      ]
+      light = [2, 0, 1][n.indexOf(Math.max(...n))]
+    }
+    for (const triangle of triangles(points, { si, co, sp, cp })) {
+      if (!hasGeometry(y, i, j)) {
+        face(points, y, light, mat, i, j, f)
+        break
+      }
+      face(triangle, y, light, mat, i, j, f, true)
+    }
+  }
+  if (reuse) {
+    cached.items.forEach(draw)
+    return faces.sort((a, b) => a.dep - b.dep)
   }
   function neighborOpen(y: number, i: number, j: number, f: number) {
     if (!layers[y].rows[j]?.[i]) return true
@@ -99,6 +145,10 @@ export function visibleFaces({
     for (let j = 0; j < gd; j++)
       for (let i = 0; i < gw; i++) {
         if (!filled(i, j)) continue
+        if (rig?.groups.size) {
+          shapedCell(y, i, j, l.rows[j][i])
+          continue
+        }
         const mat = l.rows[j][i],
           x = i * sx,
           z = j * sz,
@@ -224,5 +274,6 @@ export function visibleFaces({
           }
       }
   }
+  if (rig?.groups.size) surfaces.set(asset, { filter, items })
   return faces.sort((a, b) => a.dep - b.dep)
 }

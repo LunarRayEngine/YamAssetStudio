@@ -1,4 +1,6 @@
 import { type Asset, type Layer, size } from '../domain/model'
+import { writeRig } from './rig'
+import { validateRig } from '../domain/rig'
 function geometryYaml(layers: Layer[]) {
   const entries = layers.filter((l) => l.geometry?.size)
   if (!entries.length) return ''
@@ -29,7 +31,9 @@ function geometryYaml(layers: Layer[]) {
     '\n'
   )
 }
-export function serialize({ layers, brushes, base }: Asset) {
+export function serialize(asset: Asset) {
+  validateRig(asset)
+  const { layers, brushes, base, rig } = asset
   const ids = [...brushes.keys()].sort((a, b) => a - b)
   const width = ids.reduce((w, id) => Math.max(w, String(id).length), 2),
     pad = (n: number) => String(n).padStart(width, '0')
@@ -53,6 +57,7 @@ export function serialize({ layers, brushes, base }: Asset) {
       )
       .join('\n') +
     '\n' +
-    geometryYaml(layers)
+    geometryYaml(layers) +
+    writeRig(rig)
   )
 }

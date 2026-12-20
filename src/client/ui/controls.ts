@@ -77,11 +77,12 @@ export function floating(parent: HTMLElement, title: string, signal: AbortSignal
   signal.addEventListener('abort', () => observer.disconnect())
   return body
 }
-export function ask(message: string): Promise<boolean> {
+export function ask(message: string, extra?: HTMLElement): Promise<boolean> {
   const dialog = el('dialog')
   return new Promise((resolve) => {
     dialog.append(
       el('p', '', message),
+      ...(extra ? [extra] : []),
       row(
         button('Cancel', () => dialog.close()),
         button('Continue', () => dialog.close('yes')),
