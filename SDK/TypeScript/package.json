@@ -1,0 +1,17 @@
+{
+  "name": "@lunarray/voxel-asset-sdk",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "bun test",
+    "verify:bundle": "bun verify-bundle.ts"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.1.14",
+    "typescript": "5"
+  }
+}

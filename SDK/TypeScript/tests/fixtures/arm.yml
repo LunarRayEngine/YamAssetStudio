@@ -1,0 +1,84 @@
+gridsize: [2, 1]
+
+brushes:
+  0: null
+  1: "dirt+grass"
+  2: "dirt"
+  3: "stone"
+  4: "stone+copper"
+  5: "sand"
+  6: "wood"
+  7: "water"
+  8: "lava"
+
+Layers:
+  base:
+    name: "base"
+    gridsize: [2, 1]
+    content: |
+      01:01
+  fine:
+    name: "fine"
+    gridsize: [4, 2]
+    content: |
+      00:00:01:01
+      00:00:00:00
+
+CornerGeometry:
+  fine:
+    "2,0":
+      corners:
+        - [0, 0, 0]
+        - [1, 0, 0]
+        - [0, 0.75, 0]
+        - [1, 1, 0]
+        - [0, 0, 1]
+        - [1, 0, 1]
+        - [0, 1, 1]
+        - [1, 1, 1]
+    "3,0":
+      corners:
+        - [0, 0, 0]
+        - [1, 0, 0]
+        - [0, 0.75, 0]
+        - [1, 1, 0]
+        - [0, 0, 1]
+        - [1, 0, 1]
+        - [0, 1, 1]
+        - [1, 1, 1]
+
+groups:
+  hinge:
+    kind: "geometry"
+    pivot: [1, 0, 0]
+    cells:
+      base:
+        - [1, 0]
+  tip:
+    kind: "geometry"
+    parent: "hinge"
+    pivot: [0, 0, 0]
+    cells:
+      fine:
+        - [2, 0]
+  pair:
+    kind: "collection"
+    members: ["hinge", "tip"]
+
+animations:
+  turn:
+    duration: 1
+    loop: false
+    tracks:
+      - target: "hinge"
+        property: "rotation"
+        easing: "linear"
+        keyframes:
+          - time: 1
+            value: [0, 90, 0]
+      - target: "tip"
+        property: "translation"
+        easing: "linear"
+        keyframes:
+          - time: 1
+            value: [1, 0, 0]

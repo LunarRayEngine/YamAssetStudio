@@ -6,7 +6,10 @@
     "dev": "bun dev.ts",
     "build": "bunx --bun vite build",
     "check": "tsc",
-    "test": "bun test"
+    "test": "bun test",
+    "sdk:ts:check": "bun x tsc --noEmit -p SDK/TypeScript/tsconfig.json",
+    "sdk:ts:test": "bun test SDK/TypeScript/tests",
+    "sdk:ts:bundle": "bun build SDK/TypeScript/src/index.ts --target=bun --format=esm --packages=bundle --outfile=SDK/TypeScript/dist/yamasset.mjs && bun SDK/TypeScript/declarations.ts"
   },
   "keywords": [],
   "author": "",
