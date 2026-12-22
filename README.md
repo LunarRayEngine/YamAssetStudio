@@ -25,6 +25,7 @@ On Windows, run `build/Windows x64/YamAssetStudio.exe`. Distribute it with `neut
 
 - Pick a layer on the right. The placement grid marks the base of the active layer. Blocks grow upward from it. Use **Top** for precise placement and **Fit** to reset the camera.
 - Paint by dragging. Right-drag erases in block mode. Keys **1–8** select quick materials. Add a brush for additional specifications such as `stone+copper`.
+- Under **Materials**, choose **Import palette** to load an external engine palette YAML (version 1). Matching brush IDs render with the palette's textures, face overrides (`top`, `sides`, `bottom`), roughness shading, opacity (`opaque`, `cutout`, `translucent`), and **Active** variant preview. Unmatched brushes keep their fallback solid colours. Click a palette material to select or create its brush, or click **Use** to assign its ID to the selected brush. Use **Replace**, **Reload** or **Unload** to manage the palette. Imported palettes are author-time visualizations only and are never embedded into saved YamAsset files.
 - Choose **Vertex**, **Edge** or **Face** in the lower-left panel. Drag a visible surface on the active layer or use Push and Pull. Choose the face axis or X, Y, Z. Snap Off allows continuous dragging. Buttons still step by ⅛.
 - Orbit with the middle button or Alt + left drag. Shift + middle drag pans. Scroll to zoom. E resumes editing, H pans and R orbits.
 - Ctrl+N, Ctrl+O, Ctrl+S and Ctrl+Shift+S handle New, Open, Save and Save As. Use a .yaml or .yml filename.

@@ -1,4 +1,4 @@
-import { triangles } from './tessellation'
+import { trianglesWithUV } from './tessellation'
 import { size, cellKey } from '../../shared/domain/model'
 import {
   FACE_DEFS,
@@ -9,6 +9,48 @@ import {
 import type { Scene, Face } from './projection'
 import { ownership, address, members } from '../../shared/domain/rig'
 import { poses } from '../../shared/domain/tween'
+import { type MaterialOpacity, resolveBrushMaterial } from '../palette/format'
+// Matches FACE_DEFS corner winding:
+// 0 (-X) [0,4,6,2], 1 (+X) [1,3,7,5], 2 (-Y) [0,1,5,4],
+// 3 (+Y) [2,6,7,3], 4 (-Z) [0,2,3,1], 5 (+Z) [4,5,7,6]
+export const FACE_UVS: [number, number][][] = [
+  [
+    [0, 1],
+    [1, 1],
+    [1, 0],
+    [0, 0],
+  ],
+  [
+    [1, 1],
+    [1, 0],
+    [0, 0],
+    [0, 1],
+  ],
+  [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ],
+  [
+    [0, 0],
+    [0, 1],
+    [1, 1],
+    [1, 0],
+  ],
+  [
+    [1, 1],
+    [1, 0],
+    [0, 0],
+    [0, 1],
+  ],
+  [
+    [0, 1],
+    [1, 1],
+    [1, 0],
+    [0, 0],
+  ],
+]
 type Surface = {
   y: number
   i: number
@@ -20,13 +62,41 @@ type Surface = {
 }
 // Session edits replace the asset. Reuse rest-space surfaces across playback frames.
 const surfaces = new WeakMap<Scene['asset'], { filter: string; items: Surface[] }>()
-export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene) {
-  const { layers, rig } = asset
+export function visibleFaces({
+  asset,
+  view,
+  P,
+  w,
+  d,
+  ys,
+  si,
+  co,
+  sp,
+  cp,
+  palette,
+  paletteRevision,
+}: Scene) {
+  const { layers, rig, brushes } = asset
   const { active, isolated } = view
   const ghost = view.ghost && !view.preview
-  const filter = [isolated, ghost, active].join(':')
+  const filter = [isolated, ghost, active, paletteRevision].join(':')
   const cached = surfaces.get(asset)
   const reuse = cached?.filter === filter
+  const opacityCache = new Map<number, MaterialOpacity>()
+  const matOpacity = (matId: number): MaterialOpacity => {
+    let op = opacityCache.get(matId)
+    if (!op) {
+      op = palette ? (resolveBrushMaterial(palette, brushes.get(matId))?.opacity ?? 'opaque') : 'opaque'
+      opacityCache.set(matId, op)
+    }
+    return op
+  }
+  const cullsFace = (currentMat: number, neighborMat: number): boolean => {
+    const nop = matOpacity(neighborMat)
+    if (nop === 'opaque') return true
+    if (nop === 'cutout') return false
+    return matOpacity(currentMat) === 'translucent' && currentMat === neighborMat
+  }
   const owners = ownership(reuse ? undefined : rig)
   const owner = (y: number, x: number, z: number) => owners.get(address(layers[y].id, x, z)) ?? ''
   const clip = view.preview && rig?.animations.get(view.clip)
@@ -47,10 +117,12 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
     j: number,
     f: number,
     triangle = false,
+    uv?: [number, number][],
   ) {
     const p = coords.map((v) => P(v[0], v[1], v[2]))
     faces.push({
       p,
+      ...(uv ? { uv } : {}),
       y,
       light,
       mat,
@@ -63,7 +135,7 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
   }
   const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6)
   const equalFace = (a: number[][], b: number[][]) => a.every((p) => b.some((q) => near(p, q)))
-  function sharedFace(y: number, i: number, j: number, f: number, coords: number[][]) {
+  function sharedFace(y: number, i: number, j: number, f: number, coords: number[][], mat: number) {
     const def = FACE_DEFS[f]
     let ny = y,
       nx = i,
@@ -77,7 +149,9 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
         [aw, ad] = size(layers[ny])
       if (gw !== aw || gd !== ad) return false
     }
-    if (!visible(ny) || !layers[ny].rows[nz]?.[nx]) return false
+    const neighborMat = layers[ny]?.rows[nz]?.[nx] ?? 0
+    if (!visible(ny) || !neighborMat) return false
+    if (!cullsFace(mat, neighborMat)) return false
     if (rig && owner(y, i, j) !== owner(ny, nx, nz)) return false
     if (!hasGeometry(y, i, j) && !hasGeometry(ny, nx, nz)) return true
     const other = worldCorners(ny, nx, nz),
@@ -90,7 +164,7 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
     const id = rig ? owner(y, i, j) : ''
     for (let f = 0; f < FACE_DEFS.length; f++) {
       const q = FACE_DEFS[f].ids.map((k) => corners[k])
-      if (sharedFace(y, i, j, f, q)) continue
+      if (sharedFace(y, i, j, f, q, mat)) continue
       const surface = { y, i, j, f, mat, id, q }
       if (rig) items.push(surface)
       draw(surface)
@@ -112,20 +186,23 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
       ]
       light = [2, 0, 1][n.indexOf(Math.max(...n))]
     }
-    for (const triangle of triangles(points, { si, co, sp, cp })) {
+    const baseUV = FACE_UVS[f]
+    for (const tri of trianglesWithUV(points, baseUV, { si, co, sp, cp })) {
       if (!hasGeometry(y, i, j)) {
-        face(points, y, light, mat, i, j, f)
+        face(points, y, light, mat, i, j, f, false, baseUV)
         break
       }
-      face(triangle, y, light, mat, i, j, f, true)
+      face(tri.pts, y, light, mat, i, j, f, true, tri.uv)
     }
   }
   if (reuse) {
     cached.items.forEach(draw)
     return faces.sort((a, b) => a.dep - b.dep)
   }
-  function neighborOpen(y: number, i: number, j: number, f: number) {
-    if (!layers[y].rows[j]?.[i]) return true
+  function neighborOpen(y: number, i: number, j: number, f: number, currentMat: number) {
+    const neighborMat = layers[y].rows[j]?.[i] ?? 0
+    if (!neighborMat) return true
+    if (!cullsFace(currentMat, neighborMat)) return true
     if (!hasGeometry(y, i, j)) return false
     const def = FACE_DEFS[f],
       orig = DEFAULT_CORNERS
@@ -158,7 +235,7 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
           shapedCell(y, i, j, mat)
           continue
         }
-        if (co > 1e-5 && cp > 1e-5 && neighborOpen(y, i, j + 1, 4))
+        if (co > 1e-5 && cp > 1e-5 && neighborOpen(y, i, j + 1, 4, mat))
           face(
             [
               [x, y0, Z],
@@ -172,8 +249,15 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
             i,
             j,
             5,
+            false,
+            [
+              [0, 1],
+              [1, 1],
+              [1, 0],
+              [0, 0],
+            ],
           )
-        if (co < -1e-5 && cp > 1e-5 && neighborOpen(y, i, j - 1, 5))
+        if (co < -1e-5 && cp > 1e-5 && neighborOpen(y, i, j - 1, 5, mat))
           face(
             [
               [x, y0, z],
@@ -187,8 +271,15 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
             i,
             j,
             4,
+            false,
+            [
+              [1, 1],
+              [1, 0],
+              [0, 0],
+              [0, 1],
+            ],
           )
-        if (si > 1e-5 && cp > 1e-5 && neighborOpen(y, i + 1, j, 0))
+        if (si > 1e-5 && cp > 1e-5 && neighborOpen(y, i + 1, j, 0, mat))
           face(
             [
               [X, y0, z],
@@ -202,8 +293,15 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
             i,
             j,
             1,
+            false,
+            [
+              [1, 1],
+              [1, 0],
+              [0, 0],
+              [0, 1],
+            ],
           )
-        if (si < -1e-5 && cp > 1e-5 && neighborOpen(y, i - 1, j, 1))
+        if (si < -1e-5 && cp > 1e-5 && neighborOpen(y, i - 1, j, 1, mat))
           face(
             [
               [x, y0, z],
@@ -217,6 +315,13 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
             i,
             j,
             0,
+            false,
+            [
+              [0, 1],
+              [1, 1],
+              [1, 0],
+              [0, 0],
+            ],
           )
         if (!visible(y + 1) || (ghost && y === active)) {
           face(
@@ -232,6 +337,13 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
             i,
             j,
             3,
+            false,
+            [
+              [0, 0],
+              [1, 0],
+              [1, 1],
+              [0, 1],
+            ],
           )
           continue
         }
@@ -256,7 +368,11 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
               z1 = zs[b + 1],
               cx = Math.min(aw - 1, Math.floor((x0 + x1) / 2 / ax)),
               cz = Math.min(ad - 1, Math.floor((z0 + z1) / 2 / az))
-            if (neighborOpen(y + 1, cx, cz, 2))
+            if (neighborOpen(y + 1, cx, cz, 2, mat)) {
+              const u0 = (x0 - x) / (X - x),
+                u1 = (x1 - x) / (X - x),
+                v0 = (z0 - z) / (Z - z),
+                v1 = (z1 - z) / (Z - z)
               face(
                 [
                   [x0, Y, z0],
@@ -270,7 +386,15 @@ export function visibleFaces({ asset, view, P, w, d, ys, si, co, sp, cp }: Scene
                 i,
                 j,
                 3,
+                false,
+                [
+                  [u0, v0],
+                  [u1, v0],
+                  [u1, v1],
+                  [u0, v1],
+                ],
               )
+            }
           }
       }
   }

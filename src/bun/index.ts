@@ -1,6 +1,7 @@
 import { create, events, registerMethodMap } from 'buntralino'
 import { methods } from './files'
-registerMethodMap(methods)
+import { settingsMethods } from './settings'
+registerMethodMap({ ...methods, ...settingsMethods })
 events.on('close', (name: string) => {
   if (name === 'main') process.exit()
 })

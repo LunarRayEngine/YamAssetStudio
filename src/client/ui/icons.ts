@@ -29,6 +29,9 @@ import {
   Copy,
   Palette,
   Scaling,
+  RefreshCw,
+  X,
+  FolderInput,
 } from 'lucide'
 const symbols: Record<string, IconNode> = {
   YamAssetStudio: Boxes,
@@ -60,6 +63,10 @@ const symbols: Record<string, IconNode> = {
   Layers,
   Materials: Palette,
   'Base grid': Scaling,
+  'Import palette': FolderInput,
+  Replace: FolderOpen,
+  Reload: RefreshCw,
+  Unload: X,
 }
 export function decorate(root: HTMLElement) {
   for (const control of root.querySelectorAll<HTMLElement>('button,h2,.brand,.floating strong')) {

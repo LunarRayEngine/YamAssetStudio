@@ -3,6 +3,7 @@ import { project, type Scene, type Face, type Point } from './projection'
 import { pickPaint, pickGeometry } from './picking'
 import { visibleFaces } from './faces'
 import { overlay, raster } from './canvas'
+import { PaletteTextureCache } from '../palette/textures'
 export function viewport(
   canvas: HTMLCanvasElement,
   axes: HTMLCanvasElement,
@@ -17,6 +18,7 @@ export function viewport(
     faces: Face[],
     dirty = true,
     frame = 0
+  const textures = new PaletteTextureCache(() => schedule(true))
   function refresh() {
     const { width: w, height: h } = canvas.getBoundingClientRect(),
       ratio = Math.min(devicePixelRatio, 2)
@@ -28,9 +30,10 @@ export function viewport(
       dirty = true
     }
     if (dirty || scene.W !== w || scene.H !== h) {
-      scene = project(s.asset, s.view, w, h)
+      textures.setPalette(s.palette)
+      scene = project(s.asset, s.view, w, h, s.palette, s.paletteRevision)
       faces = visibleFaces(scene)
-      raster(sc, scene, faces, ratio)
+      raster(sc, scene, faces, ratio, textures)
       dirty = false
     }
     return ratio
@@ -53,6 +56,7 @@ export function viewport(
   signal.addEventListener('abort', () => {
     observer.disconnect()
     cancelAnimationFrame(frame)
+    textures.dispose()
   })
   schedule()
   return {

@@ -36,11 +36,12 @@ function mount(root: HTMLElement) {
     viewport(canvas, axes, s, scope.signal),
     scope.signal,
   )
+  const files = desktop()
   for (const feature of [
-    documents(desktop()),
+    documents(files),
     navigation,
     layers,
-    brushes,
+    brushes(files),
     geometry,
     groups,
     timeline,

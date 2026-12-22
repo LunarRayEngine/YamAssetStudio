@@ -1,6 +1,7 @@
 import { type Asset, type Cell, blank } from '../../shared/domain/model'
 import { FACE_DEFS } from '../../shared/domain/geometry'
 import { validateRig } from '../../shared/domain/rig'
+import type { MaterialPalette, MaterialVariantName } from '../palette/format'
 export interface Handle extends Cell {
   y: number
   face: number
@@ -27,6 +28,7 @@ export const initialView = () => ({
   brush: 3,
   axis: 'normal',
   snap: 0.125,
+  materialVariant: 'inactive' as MaterialVariantName,
 })
 export interface View extends ReturnType<typeof initialView> {
   hover?: (Cell & { face?: number }) | null
@@ -55,6 +57,8 @@ export class Session {
   name = 'Untitled'
   dirty = false
   revision = 0
+  palette: MaterialPalette | null = null
+  paletteRevision = 0
   view: View = initialView()
   private listeners = new Set<(change: Change) => void>()
   subscribe(fn: (change: Change) => void, signal: AbortSignal) {
@@ -64,13 +68,24 @@ export class Session {
   notify(change: Change = 'scene') {
     for (const fn of this.listeners) fn(change)
   }
+  setPalette(palette: MaterialPalette | null) {
+    this.palette = palette
+    this.paletteRevision++
+    this.notify('scene')
+  }
   replace(asset: Asset, name: string, path = '', dirty = false) {
+    const materialVariant = this.view.materialVariant
     this.current = asset
     this.name = name
     this.path = path
     this.dirty = dirty
     this.revision++
-    this.view = { ...initialView(), active: asset.layers.length - 1, showGrid: !path && !dirty }
+    this.view = {
+      ...initialView(),
+      active: asset.layers.length - 1,
+      showGrid: !path && !dirty,
+      materialVariant,
+    }
     this.notify('document')
   }
   select(index: number) {

@@ -48,6 +48,14 @@ The `yaml` parser supplies source offsets under its failsafe schema. No script o
 
 `client/rendering` separates projection, face visibility, adaptive tessellation, picking, rasterization and viewport lifetime. The viewport receives session changes. Document and scene changes invalidate the cached faces and raster together. An overlay notification reuses both. A replacement renderer must provide the cell, hit and projection queries used by tools.
 
+## Imported material palettes
+
+`src/client/palette/format.ts` parses external version-1 palette YAML files (ignoring unknown engine metadata such as `zone` and `kind`) and resolves materials by exact brush ID, face (`top`, `sides`, `bottom` with fallback to variant `image`), and variant (`inactive` or `active`). `src/client/palette/textures.ts` deduplicates decoded base images by data URL, caches roughness-shaded and opacity-processed textures per unique `(url, opacity, roughness, light)` key, and disposes `ImageBitmap` and canvas resources on replace, unload, or abort.
+
+`src/client/rendering/faces.ts` generates per-face UVs (including proportional UVs on subdivided top faces and bilinearly interpolated UVs on deformed triangles via `trianglesWithUV`) and applies opacity-aware neighbor culling so opaque faces remain visible behind translucent or cutout neighbours. `src/client/rendering/canvas.ts` draws cached textures with affine transforms without multiplying by brush colour, falling back to solid brush colours for unmatched brushes.
+
+Selected palette paths and preview variant preference persist via Buntralino (`src/bun/settings.ts` writing `settings.json` under the OS app-data directory, with `localStorage` fallback in non-native browser preview). Palette data lives solely on `Session` and never enters `Asset`, `saveDocument`, or the SDK.
+
 ### Add a feature, tool, panel and shortcut
 
 For example, place this in `src/client/features/sample.ts` and add the imported `sample` function to the feature list in `client/index.ts`.

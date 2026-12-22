@@ -104,13 +104,18 @@ export const deform =
       throw Error('Fluid cells cannot deform')
     return { asset: { ...asset, layers } }
   }
-export const register: Command = (asset) => {
-  const brushes = new Map(asset.brushes)
-  let id = 1
-  while (brushes.has(id)) id++
-  brushes.set(id, 'brush_' + id)
-  return { asset: { ...asset, brushes }, brush: id }
-}
+export const registerBrush =
+  (name?: string): Command =>
+  (asset) => {
+    const brushes = new Map(asset.brushes)
+    let id = 1
+    while (brushes.has(id)) id++
+    const spec = name?.trim() || 'brush_' + id
+    if (!spec || spec === 'null') throw Error('Invalid brush name')
+    brushes.set(id, spec)
+    return { asset: { ...asset, brushes }, brush: id }
+  }
+export const register: Command = registerBrush()
 export const rename =
   (name: string): Command =>
   (asset, { brush }) => {

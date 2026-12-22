@@ -1,5 +1,6 @@
 import { type Asset, layerYSpans, layerHeight, size } from '../../shared/domain/model'
 import type { Handle, View } from '../editor/session'
+import type { MaterialPalette } from '../palette/format'
 export interface Point {
   x: number
   y: number
@@ -13,10 +14,18 @@ export interface Face {
   f: number
   triangle: boolean
   p: Point[]
+  uv?: [number, number][]
   dep: number
 }
 export type Scene = ReturnType<typeof project>
-export function project(asset: Asset, view: Readonly<View>, W: number, H: number) {
+export function project(
+  asset: Asset,
+  view: Readonly<View>,
+  W: number,
+  H: number,
+  palette: MaterialPalette | null = null,
+  paletteRevision = 0,
+) {
   const { base, layers } = asset,
     {
       active,
@@ -83,5 +92,7 @@ export function project(asset: Asset, view: Readonly<View>, W: number, H: number
     activeY: ys[active][0],
     panX,
     panY,
+    palette,
+    paletteRevision,
   }
 }

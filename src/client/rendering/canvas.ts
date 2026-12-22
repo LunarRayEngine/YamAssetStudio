@@ -5,6 +5,8 @@ import { FACE_DEFS, worldCorners } from '../../shared/domain/geometry'
 import { selectionAxis, type Handle } from '../editor/session'
 import type { Point, Scene, Face } from './projection'
 import { shading } from './colors'
+import { faceKindForIndex, resolveBrushMaterial } from '../palette/format'
+import { computeAffineMatrix, type PaletteTextureCache } from '../palette/textures'
 type Context = CanvasRenderingContext2D
 function path(c: Context, p: Point[]) {
   c.beginPath()
@@ -18,9 +20,27 @@ function line(c: Context, a: Point, b: Point) {
   c.stroke()
 }
 
-export function raster(sc: Context, scene: Scene, faces: Face[], ratio: number) {
+function expandPoly(points: Point[], amount: number): Point[] {
+  const cx = points.reduce((s, p) => s + p.x, 0) / points.length
+  const cy = points.reduce((s, p) => s + p.y, 0) / points.length
+  return points.map((p) => {
+    const dx = p.x - cx,
+      dy = p.y - cy,
+      len = Math.hypot(dx, dy)
+    if (len < 1e-4) return p
+    return { x: p.x + (dx / len) * amount, y: p.y + (dy / len) * amount }
+  })
+}
+
+export function raster(
+  sc: Context,
+  scene: Scene,
+  faces: Face[],
+  ratio: number,
+  textures?: PaletteTextureCache,
+) {
   const {
-    asset: { layers, rig },
+    asset: { layers, rig, brushes },
     P,
     w,
     d,
@@ -28,8 +48,9 @@ export function raster(sc: Context, scene: Scene, faces: Face[], ratio: number) 
     W,
     H,
     view,
+    palette,
   } = scene
-  const { active, ghost, showGrid, group, selected, preview } = view
+  const { active, ghost, showGrid, group, selected, preview, materialVariant } = view
   const grouping = view.lastEdit === 'groups' && !preview
   const highlighted = new Set<string>()
   if (grouping && rig)
@@ -42,11 +63,48 @@ export function raster(sc: Context, scene: Scene, faces: Face[], ratio: number) 
   if (view.world) ground(sc, scene)
   const cached = new Map<string, string>()
   for (const f of faces) {
+    const alpha = !preview && ghost && f.y > active ? 0.14 : 1
+    const k = grouping ? address(layers[f.y].id, f.x, f.z) : ''
+    const isSelected = selected.has(k)
+    const isHighlighted = highlighted.has(k)
+
+    if (!isSelected && !isHighlighted && palette && textures && f.uv) {
+      const mat = resolveBrushMaterial(palette, brushes.get(f.mat))
+      if (mat) {
+        const tex = textures.getTexture(mat, materialVariant, faceKindForIndex(f.f), f.light)
+        if (tex) {
+          const indices = f.p.length >= 4 ? [0, 1, 3] : [0, 1, 2]
+          const src: [number, number][] = indices.map((idx) => [
+            f.uv![idx][0] * tex.width,
+            f.uv![idx][1] * tex.height,
+          ])
+          const dst = indices.map((idx) => f.p[idx])
+          const m = computeAffineMatrix(src, dst)
+          if (m) {
+            sc.save()
+            sc.globalAlpha = alpha
+            path(sc, f.triangle && mat.opacity === 'opaque' ? expandPoly(f.p, 0.35) : f.p)
+            sc.clip()
+            sc.transform(m[0], m[1], m[2], m[3], m[4], m[5])
+            sc.drawImage(tex, 0, 0)
+            sc.restore()
+            if (!f.triangle && mat.opacity === 'opaque') {
+              sc.globalAlpha = alpha
+              sc.strokeStyle = '#11161c55'
+              sc.lineWidth = 0.45
+              path(sc, f.p)
+              sc.stroke()
+            }
+            continue
+          }
+        }
+      }
+    }
+
     const key = f.mat + ':' + f.light
     if (!cached.has(key)) cached.set(key, shading(f.mat, f.light))
-    sc.globalAlpha = !preview && ghost && f.y > active ? 0.14 : 1
-    const k = grouping ? address(layers[f.y].id, f.x, f.z) : ''
-    sc.fillStyle = selected.has(k) ? '#f5b85a' : highlighted.has(k) ? '#44b79f' : cached.get(key)!
+    sc.globalAlpha = alpha
+    sc.fillStyle = isSelected ? '#f5b85a' : isHighlighted ? '#44b79f' : cached.get(key)!
     sc.strokeStyle = '#11161c88'
     sc.lineWidth = 0.45
     path(sc, f.p)
